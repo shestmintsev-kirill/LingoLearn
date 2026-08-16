@@ -24,6 +24,7 @@ const cardsStore = useCardsStore()
 
 const cardActions = [
 	{ icon: 'add', color: 'blue-5', handler: () => cardsStore.showAddingCardDialog() },
+	{ icon: 'upload', color: 'purple-5', handler: () => cardsStore.showBulkImportDialog() },
 	{ icon: 'edit', color: 'green-5', handler: () => cardsStore.showAddingCardDialog(props.card, (card) => emits('editAction', card)) },
 	{ icon: 'restart_alt', color: 'orange-5', handler: () => cardsStore.refreshCard(props.card.id) },
 	{

@@ -1,11 +1,12 @@
 import { db } from '@/plugins/firebase'
-import { addDoc, collection, deleteDoc, doc, getDoc, updateDoc } from 'firebase/firestore'
+import { addDoc, collection, deleteDoc, doc, getDoc, updateDoc, writeBatch } from 'firebase/firestore'
 import { defineStore } from 'pinia'
 import { useQuasar } from 'quasar'
 import { computed } from 'vue'
 import { useCollection } from 'vuefire'
 import { useAuthStore } from './auth'
 import AddingCardDialog from '@/components/CardDialog/CardDialog.vue'
+import BulkImportDialog from '@/components/BulkImportDialog/BulkImportDialog.vue'
 import $snackBar from '@/services/snackBar'
 import helpers from '@/helpers'
 
@@ -85,6 +86,32 @@ export const useCardsStore = defineStore('cards', () => {
 		await addDoc(cardsRef, { word, translate, example, date: new Date().toISOString(), level: 1 })
 		$snackBar.success('Card added')
 	}
+	const bulkAddWords = async (words) => {
+		if (!words.length) return
+
+		const BATCH_LIMIT = 500
+		const date = new Date().toISOString()
+
+		try {
+			for (let i = 0; i < words.length; i += BATCH_LIMIT) {
+				const batch = writeBatch(db)
+				const chunk = words.slice(i, i + BATCH_LIMIT)
+
+				chunk.forEach(({ word, translate, example = '' }) => {
+					const docRef = doc(cardsRef)
+					batch.set(docRef, { word, translate, example, date, level: 1 })
+				})
+
+				await batch.commit()
+			}
+
+			$snackBar.success(`Added ${words.length} cards`)
+		} catch (error) {
+			console.warn(error)
+			$snackBar.success('Something went wrong')
+			throw error
+		}
+	}
 	const deleteCard = async (cardId, withConfirm = false, afterRemovingCb = () => ({})) => {
 		const removeHandler = async () => {
 			try {
@@ -159,12 +186,19 @@ export const useCardsStore = defineStore('cards', () => {
 			}
 		})
 	}
+	const showBulkImportDialog = () => {
+		$q.dialog({
+			component: BulkImportDialog
+		})
+	}
 	// actions
 
 	return {
 		updateCard,
 		addNewWord,
+		bulkAddWords,
 		showAddingCardDialog,
+		showBulkImportDialog,
 		deleteCard,
 		refreshCard,
 		calculateIntervals,

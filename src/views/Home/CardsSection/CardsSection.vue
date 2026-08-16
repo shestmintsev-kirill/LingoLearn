@@ -11,7 +11,14 @@
 		/>
 		<q-btn
 			round
-			class="q-ml-lg"
+			class="q-ml-sm"
+			color="primary"
+			icon="upload"
+			@click="cardsStore.showBulkImportDialog()"
+		/>
+		<q-btn
+			round
+			class="q-ml-sm"
 			color="primary"
 			icon="add"
 			@click="cardsStore.showAddingCardDialog()"
