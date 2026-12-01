@@ -14,17 +14,11 @@ jobs:
       - run: npm ci && npm run test:unit && npm run build
         env:
           VUE_APP_FIREBASE_API_KEY: ${{ secrets.VUE_APP_FIREBASE_API_KEY }}
-      - uses: FirebaseExtended/action-hosting-deploy@v0
+      # SA needs: roles/firebasehosting.admin, roles/firebaserules.admin (Rules API test on deploy)
+      - uses: google-github-actions/auth@v2
         with:
-          repoToken: '${{ secrets.GITHUB_TOKEN }}'
-          firebaseServiceAccount: '${{ secrets.FIREBASE_SERVICE_ACCOUNT_ENGLISH_APP_PWA }}'
-          channelId: live
-          projectId: english-app-pwa
-      - name: Deploy Firestore rules
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ENGLISH_APP_PWA }}
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ENGLISH_APP_PWA }}
+      - name: Deploy Hosting and Firestore rules
         run: |
           set -euo pipefail
-          echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-sa.json"
-          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-sa.json"
-          npx -y firebase-tools@latest deploy --only firestore:rules --project english-app-pwa --non-interactive
+          npx -y firebase-tools@latest deploy --only hosting,firestore:rules --project english-app-pwa --non-interactive
