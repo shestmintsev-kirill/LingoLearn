@@ -159,7 +159,7 @@ const hasUnselectedNewItems = computed(() =>
 )
 
 const parseJson = () => {
-	const { items: parsedItems, error } = parseBulkWordsJson(jsonInput.value, cardsStore.cards)
+	const { items: parsedItems, error } = parseBulkWordsJson(jsonInput.value, cardsStore.cards ?? [])
 	items.value = parsedItems
 	parseError.value = error
 }

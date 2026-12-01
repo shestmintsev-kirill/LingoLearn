@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { db } from '@/plugins/firebase'
-import { doc, getDoc, setDoc } from 'firebase/firestore'
+import { userSettingsDoc } from '@/helpers/firestoreUser'
+import { getDoc, setDoc } from 'firebase/firestore'
 import { useAuthStore } from './auth'
 import { useSpeechSynthesis } from '@vueuse/core'
 import { useAppStore } from './app'
@@ -89,7 +89,7 @@ export const useSpeakStore = defineStore('speak', () => {
 
 	const initUserSettings = async () => {
 		const authStore = useAuthStore()
-		userRef.value = doc(db, 'settings', authStore.user.email)
+		userRef.value = userSettingsDoc(authStore.user.uid)
 		const userSnap = await getDoc(userRef.value)
 		if (!userSnap.exists()) {
 			await setDoc(userRef.value, defaultUserSettings)

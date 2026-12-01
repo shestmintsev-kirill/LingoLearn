@@ -8,7 +8,7 @@
     "test:unit": "vue-cli-service test:unit",
     "lint": "vue-cli-service lint",
     "prettier": "prettier . --write",
-    "deploy": "vue-cli-service build && firebase deploy --only hosting"
+    "deploy": "vue-cli-service build && firebase deploy --only hosting,firestore:rules"
   },
   "dependencies": {
     "@quasar/extras": "^1.0.0",

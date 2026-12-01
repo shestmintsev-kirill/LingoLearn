@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function ownsLegacyEmail(email) {
+      return isSignedIn() && request.auth.token.email == email;
+    }
+
+    match /users/{userId}/cards/{cardId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    match /settings/{docId} {
+      allow read, write: if isOwner(docId) || ownsLegacyEmail(docId);
+    }
+
+    match /{email}/{cardId} {
+      allow read, write: if ownsLegacyEmail(email)
+        && email != 'users'
+        && email != 'settings';
+    }
+  }
+}

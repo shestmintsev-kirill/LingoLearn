@@ -179,7 +179,7 @@ const rules = computed(() => {
 	return {
 		word: [
 			(val) => {
-				const isExistWord = cardsStore.cards.find((card) => card.word?.toLowerCase() === val?.toLowerCase())
+				const isExistWord = (cardsStore.cards ?? []).find((card) => card.word?.toLowerCase() === val?.toLowerCase())
 				const isTheSameWord = form.value.word?.toLowerCase() === val?.toLowerCase()
 				return (isEditMode.value ? (!isExistWord || isTheSameWord) : !isExistWord) || 'Word already exists'
 			}

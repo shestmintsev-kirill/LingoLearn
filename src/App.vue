@@ -1,8 +1,18 @@
 <template>
 	<q-layout view="lHh Lpr lFf">
 		<q-page-container class="light-blue-1">
-			<appView v-if="authStore.user" />
-			<Auth v-else-if="authStore.user === null" />
+			<div
+				v-if="authStore.user === undefined"
+				class="flex flex-center"
+				style="min-height: 100vh"
+			>
+				<q-spinner
+					color="primary"
+					size="3em"
+				/>
+			</div>
+			<appView v-else-if="authStore.user" />
+			<Auth v-else />
 		</q-page-container>
 	</q-layout>
 </template>
