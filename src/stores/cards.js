@@ -9,39 +9,7 @@ import AddingCardDialog from '@/components/CardDialog/CardDialog.vue'
 import BulkImportDialog from '@/components/BulkImportDialog/BulkImportDialog.vue'
 import $snackBar from '@/services/snackBar'
 import helpers from '@/helpers'
-
-// const rules = []
-// for (let index = 1; index <= 50; index++) {
-// 	console.log((index - 1) * 2)
-// 	rules.push({ level: index, interval: 1 })
-// }
-// console.log(rules)
-
-const rulesByLevel = [
-	{ level: 1, interval: 0 },
-	{ level: 2, interval: 1 },
-	{ level: 3, interval: 2 },
-	{ level: 4, interval: 3 },
-	{ level: 5, interval: 5 },
-	{ level: 6, interval: 7 },
-	{ level: 7, interval: 10 },
-	{ level: 8, interval: 15 },
-	{ level: 9, interval: 20 },
-	{ level: 10, interval: 25 }
-]
-
-const calculateIntervals = (card) => {
-	const lvl = +card.level
-	const realInterval = helpers.getDateTimeBetween(card.date, new Date())
-	const intervalForLevel = rulesByLevel.find((rule) => rule.level === lvl) || { interval: (lvl - 10) * 20 }
-	return { lvl, realInterval, intervalForLevel }
-}
-
-const levelLines = {
-	toLearn: 1,
-	known: 5,
-	learned: 10
-}
+import { calculateIntervals, levelLines } from '@/helpers/cardIntervals'
 
 export const useCardsStore = defineStore('cards', () => {
 	const $q = useQuasar()
