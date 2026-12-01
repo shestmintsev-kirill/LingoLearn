@@ -160,7 +160,7 @@ const {
 	result: speechResult,
 	start: startRecognition,
 	stop: stopRecognition
-} = useSpeechRecognition({ land: recognitionLang, continuous: true, interimResults: true })
+} = useSpeechRecognition({ lang: recognitionLang, continuous: true, interimResults: true })
 
 let speechTimeout
 

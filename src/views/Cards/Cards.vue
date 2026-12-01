@@ -74,6 +74,8 @@ const cardsStore = useCardsStore()
 const isSecondShowing = ref(false)
 const refreshCardsIds = ref([])
 const secondStepCardsIds = ref([])
+const translateShowByCardId = ref({})
+const currentIsTranslateShow = ref(false)
 
 const isEmptyCards = computed(() => {
 	return !cardsStore.getToLearnCards?.length
@@ -86,9 +88,32 @@ const learnCards = computed(() => {
 	const lastShuffleCards = helpers.shuffleArray([...refreshCardsIds.value, ...secondStepCardsIds.value])
 	return [...mainCardsStack, ...lastShuffleCards]
 })
+
+const syncCurrentCardPresentation = (card) => {
+	if (!card?.id) {
+		currentIsTranslateShow.value = false
+		return
+	}
+	if (typeof card.isTranslateShow === 'boolean') {
+		currentIsTranslateShow.value = card.isTranslateShow
+		return
+	}
+	if (translateShowByCardId.value[card.id] === undefined) {
+		translateShowByCardId.value[card.id] = Math.random() < 0.5
+	}
+	currentIsTranslateShow.value = translateShowByCardId.value[card.id]
+}
+
+watch(
+	() => learnCards.value[0]?.id,
+	() => syncCurrentCardPresentation(learnCards.value[0]),
+	{ immediate: true }
+)
+
 const getCurrentCard = computed(() => {
-	if (!learnCards.value[0]) return {}
-	return { ...learnCards.value[0], id: learnCards.value[0]?.id, isTranslateShow: Math.random() < 0.5 }
+	const card = learnCards.value[0]
+	if (!card) return {}
+	return { ...card, id: card.id, isTranslateShow: currentIsTranslateShow.value }
 })
 
 watch(learnCards, (nv) => {
@@ -111,8 +136,7 @@ onMounted(() => {
 	}
 	nextTick(() => {
 		if (!getCurrentCard.value.isTranslateShow) {
-			const speakBtn = document.querySelector('.speakBtn')
-			speakBtn.click()
+			document.querySelector('.speakBtn')?.click()
 		} // TODO Temp for iOS Safari. Calling first speech handler. Should improve!
 	})
 })
@@ -133,7 +157,7 @@ const completeCard = async ({ reset }) => {
 
 	if (!learnCards.value.length) return
 
-	while (getCurrentCard.value?.id === secondStepCardsIds && secondStepCardsIds.value.length > 1) {
+	while (getCurrentCard.value?.id === completeCard.id && secondStepCardsIds.value.length > 1) {
 		secondStepCardsIds.value = helpers.shuffleArray(secondStepCardsIds.value)
 	}
 

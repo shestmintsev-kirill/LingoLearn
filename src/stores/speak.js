@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { db } from '@/plugins/firebase'
-import { doc, getDoc, updateDoc } from 'firebase/firestore'
+import { doc, getDoc, setDoc } from 'firebase/firestore'
 import { useAuthStore } from './auth'
 import { useSpeechSynthesis } from '@vueuse/core'
 import { useAppStore } from './app'
@@ -79,11 +79,31 @@ export const useSpeakStore = defineStore('speak', () => {
 		pendingSavedVoice.value = null
 	}
 
+	const defaultUserSettings = {
+		lang: 'en',
+		currentVoice: null,
+		pitch: 1,
+		rate: 1,
+		withShuffle: true
+	}
+
 	const initUserSettings = async () => {
 		const authStore = useAuthStore()
 		userRef.value = doc(db, 'settings', authStore.user.email)
 		const userSnap = await getDoc(userRef.value)
-		const { rate: userRate, currentVoice: userCurrentVoice, pitch: userPitch, lang, withShuffle:userShuffleSetting } = userSnap.data()
+		if (!userSnap.exists()) {
+			await setDoc(userRef.value, defaultUserSettings)
+		}
+
+		const settings = userSnap.exists() ? { ...defaultUserSettings, ...userSnap.data() } : defaultUserSettings
+		const {
+			rate: userRate,
+			currentVoice: userCurrentVoice,
+			pitch: userPitch,
+			lang,
+			withShuffle: userShuffleSetting
+		} = settings
+
 		pendingSavedVoice.value = userCurrentVoice
 		rate.value = userRate
 		pitch.value = userPitch
@@ -96,13 +116,15 @@ export const useSpeakStore = defineStore('speak', () => {
 
 	const saveUserSettings = async () => {
 		try {
-			await updateDoc(userRef.value, {
+			const payload = {
 				pitch: pitch.value,
 				rate: rate.value,
 				currentVoice: currentVoice.value,
 				lang: currentLanguage.value,
 				withShuffle: withShuffle.value
-			})
+			}
+			if (!userRef.value) return
+			await setDoc(userRef.value, payload, { merge: true })
 			$snackBar.success('Saved!')
 		} catch (error) {
 			$snackBar.error('Some error')
