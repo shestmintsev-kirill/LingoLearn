@@ -3,20 +3,31 @@
 		class="q-pa-md card-wrapper"
 		style="max-width: 90%"
 	>
+		<div
+			v-if="sessionCardIds.length && sessionProgress.total"
+			class="session-progress q-mb-sm"
+		>
+			<div class="row items-center justify-between q-mb-xs">
+				<span class="text-caption text-grey-8 text-weight-medium">Session</span>
+				<span class="text-caption text-grey-8">{{ sessionProgress.label }}</span>
+			</div>
+			<q-linear-progress
+				:value="sessionProgressValue"
+				color="secondary"
+				track-color="grey-4"
+				rounded
+				size="8px"
+			/>
+		</div>
 		<q-list
 			class="shadow-5 border"
 			separator
 		>
-			<div class="absolute-top-right text-h4 q-mr-xs column items-end">
+			<div
+				v-if="!sessionCardIds.length"
+				class="absolute-top-right text-h4 q-mr-xs column items-end"
+			>
 				<q-badge
-					v-if="sessionCardIds.length"
-					rounded
-					color="secondary"
-					:label="sessionProgress.label"
-					class="q-ma-sm"
-				/>
-				<q-badge
-					v-else
 					rounded
 					color="primary"
 					:label="cardsStore.getToLearnCards?.length"
@@ -104,6 +115,11 @@ const learnCards = computed(() => {
 
 const isEmptyCards = computed(() => !learnCards.value.length)
 const sessionProgress = computed(() => getSessionProgress(sessionCardIds.value, learnCards.value))
+const sessionProgressValue = computed(() => {
+	const { total, done } = sessionProgress.value
+	if (!total) return 0
+	return done / total
+})
 
 const syncCurrentCardPresentation = (card) => {
 	if (!card?.id) {
