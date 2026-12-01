@@ -6,7 +6,16 @@ import {
 	userCardsCollection,
 	userSettingsDoc
 } from '@/helpers/firestoreUser'
-import { GoogleAuthProvider, signOut, signInWithPopup } from 'firebase/auth'
+import {
+	createUserWithEmailAndPassword,
+	GoogleAuthProvider,
+	sendEmailVerification,
+	sendPasswordResetEmail,
+	signInWithEmailAndPassword,
+	signInWithPopup,
+	signOut
+} from 'firebase/auth'
+import { getFirebaseAuthErrorMessage } from '@/helpers/authErrors'
 import { addDoc, doc, getDoc, getDocs, setDoc, writeBatch } from 'firebase/firestore'
 import { defineStore } from 'pinia'
 import { useCurrentUser, useFirebaseAuth } from 'vuefire'
@@ -62,8 +71,50 @@ export const useAuthStore = defineStore('auth', () => {
 	const googleAuthProvider = new GoogleAuthProvider()
 	const user = useCurrentUser()
 
-	const sighWithGoogle = async () => {
-		await signInWithPopup(auth, googleAuthProvider)
+	const signWithGoogle = async () => {
+		try {
+			await signInWithPopup(auth, googleAuthProvider)
+		} catch (error) {
+			console.warn(error)
+			snackBar.error(getFirebaseAuthErrorMessage(error))
+		}
+	}
+
+	const signInWithEmail = async (email, password) => {
+		try {
+			await signInWithEmailAndPassword(auth, email.trim(), password)
+		} catch (error) {
+			console.warn(error)
+			snackBar.error(getFirebaseAuthErrorMessage(error))
+			throw error
+		}
+	}
+
+	const registerWithEmail = async (email, password) => {
+		try {
+			const { user: newUser } = await createUserWithEmailAndPassword(auth, email.trim(), password)
+			await sendEmailVerification(newUser)
+			snackBar.success('Account created. Check your inbox to verify your email.')
+		} catch (error) {
+			console.warn(error)
+			snackBar.error(getFirebaseAuthErrorMessage(error))
+			throw error
+		}
+	}
+
+	const sendPasswordReset = async (email) => {
+		const trimmedEmail = email?.trim()
+		if (!trimmedEmail) {
+			snackBar.error(getFirebaseAuthErrorMessage({ code: 'auth/missing-email' }))
+			return
+		}
+		try {
+			await sendPasswordResetEmail(auth, trimmedEmail)
+			snackBar.success('Password reset email sent. Check your inbox.')
+		} catch (error) {
+			console.warn(error)
+			snackBar.error(getFirebaseAuthErrorMessage(error))
+		}
 	}
 	const logout = async () => {
 		try {
@@ -97,7 +148,10 @@ export const useAuthStore = defineStore('auth', () => {
 	return {
 		user,
 		createUserCollection,
-		sighWithGoogle,
+		signWithGoogle,
+		signInWithEmail,
+		registerWithEmail,
+		sendPasswordReset,
 		logout
 	}
 })

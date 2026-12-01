@@ -1,5 +1,6 @@
 <template>
 	<q-layout view="lHh Lpr lFf">
+		<AppUpdateBanner />
 		<q-page-container class="light-blue-1">
 			<div
 				v-if="authStore.user === undefined"
@@ -22,6 +23,7 @@ import { useAuthStore } from './stores/auth'
 import Auth from './views/Auth/Auth.vue'
 import appView from './views/Layout/Layout.vue'
 import useNetworkConnection from './hooks/useNetworkConnection.js'
+import AppUpdateBanner from '@/components/AppUpdateBanner/AppUpdateBanner.vue'
 
 useNetworkConnection()
 const authStore = useAuthStore()

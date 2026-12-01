@@ -1,6 +1,7 @@
 /* eslint-disable no-console */
 
 import { register } from 'register-service-worker'
+import { notifyAppUpdate } from '@/services/appUpdate'
 
 if (process.env.NODE_ENV === 'production') {
 	register(`${process.env.BASE_URL}service-worker.js`, {
@@ -17,9 +18,8 @@ if (process.env.NODE_ENV === 'production') {
 			console.log('New content is downloading.')
 		},
 		updated(registration) {
-			console.log('New content is available; reloading.')
-			registration.waiting?.postMessage({ type: 'SKIP_WAITING' })
-			window.location.reload()
+			console.log('New content is available; notify user.')
+			notifyAppUpdate(registration)
 		},
 		offline() {
 			console.log('No internet connection found. App is running in offline mode.')
