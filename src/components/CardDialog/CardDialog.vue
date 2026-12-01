@@ -97,17 +97,10 @@
 
 				<div class="q-mt-md row justify-around">
 					<q-btn
-						color="primary"
-						icon="translate"
-						label="CR"
-						@click="showContext"
-					/>
-					<q-btn
 						label="Reset"
 						type="reset"
 						color="primary"
 						flat
-						class="q-ml-sm"
 					/>
 					<q-btn
 						:disable="isSaveDisabled"
@@ -125,8 +118,6 @@
 <script setup>
 import { useDialogPluginComponent } from 'quasar'
 import { computed, onMounted, ref, watch } from 'vue'
-import ContextIframe from './ContextReverso.vue'
-import { useQuasar } from 'quasar'
 import { useCardsStore } from '@/stores/cards'
 import { useClipboard, useSpeechRecognition } from '@vueuse/core'
 import { useAppStore } from '@/stores/app'
@@ -143,7 +134,6 @@ const props = defineProps({
 	}
 })
 
-const $q = useQuasar()
 const appStore = useAppStore()
 const speakStore = useSpeakStore()
 const cardsStore = useCardsStore()
@@ -239,12 +229,6 @@ const onReset = () => {
 		translate: '',
 		example: ''
 	}
-}
-
-const showContext = () => {
-	$q.dialog({
-		component: ContextIframe
-	})
 }
 </script>
 
