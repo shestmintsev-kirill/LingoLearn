@@ -1,7 +1,7 @@
 import { db } from '@/plugins/firebase'
 import { userCardDoc, userCardsCollection } from '@/helpers/firestoreUser'
 import { addDoc, deleteDoc, doc, getDoc, updateDoc, writeBatch } from 'firebase/firestore'
-import { defineStore } from 'pinia'
+import { defineStore, storeToRefs } from 'pinia'
 import { useQuasar } from 'quasar'
 import { computed } from 'vue'
 import { useCollection } from 'vuefire'
@@ -47,16 +47,17 @@ const levelLines = {
 export const useCardsStore = defineStore('cards', () => {
 	const $q = useQuasar()
 	const authStore = useAuthStore()
+	const { user } = storeToRefs(authStore)
 
 	const getCardsRef = () => {
-		const uid = authStore.user?.uid
+		const uid = user.value?.uid
 		if (!uid) throw new Error('User is not authenticated')
 		return userCardsCollection(uid)
 	}
 
 	// state
 	const cards = useCollection(() => {
-		const uid = authStore.user?.uid
+		const uid = user.value?.uid
 		return uid ? userCardsCollection(uid) : null
 	})
 	// state
@@ -126,7 +127,7 @@ export const useCardsStore = defineStore('cards', () => {
 	const deleteCard = async (cardId, withConfirm = false, afterRemovingCb = () => ({})) => {
 		const removeHandler = async () => {
 			try {
-				await deleteDoc(userCardDoc(authStore.user.uid, cardId))
+				await deleteDoc(userCardDoc(user.value.uid, cardId))
 				if (helpers.userLSStorageCards('get')) {
 					const { refreshCardsIds, secondStepCardsIds } = helpers.userLSStorageCards('get')
 					const updRefreshCards = refreshCardsIds.filter((card) => card.id !== cardId)
@@ -156,7 +157,7 @@ export const useCardsStore = defineStore('cards', () => {
 		} else await removeHandler()
 	}
 	const updateCard = async (cardId, body) => {
-		const cardRef = userCardDoc(authStore.user.uid, cardId)
+		const cardRef = userCardDoc(user.value.uid, cardId)
 		await updateDoc(cardRef, body)
 
 		if (!helpers.userLSStorageCards('get')) return
