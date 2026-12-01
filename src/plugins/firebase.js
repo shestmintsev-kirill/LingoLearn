@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app'
-import { getAnalytics } from 'firebase/analytics'
+import { getAnalytics, isSupported } from 'firebase/analytics'
 import { useFirestore } from 'vuefire'
 
 // Initialize Firebase
@@ -13,4 +13,9 @@ export const firebaseApp = initializeApp({
 	measurementId: 'G-DP2H1QVF54'
 })
 export const db = useFirestore()
-getAnalytics(firebaseApp)
+
+if (process.env.NODE_ENV === 'production') {
+	isSupported().then((supported) => {
+		if (supported) getAnalytics(firebaseApp)
+	})
+}

@@ -22,9 +22,10 @@
 				</q-tabs>
 				<q-separator />
 			</q-card-section>
-			<div
+			<q-form
 				class="q-px-md"
 				:class="{ 'q-mt-xl': !isLogin }"
+				@submit.prevent="login"
 			>
 				<q-card-section
 					v-if="isLogin"
@@ -33,6 +34,7 @@
 					<div class="text-grey-9 text-h5 text-weight-bold q-mb-lg">Log in to your account</div>
 					<div class="row justify-center q-gutter-md">
 						<q-btn
+							type="button"
 							unelevated
 							color="grey-2"
 							@click="authStore.sighWithGoogle"
@@ -88,15 +90,15 @@
 				</q-card-section>
 				<q-card-section class="q-pt-none">
 					<q-btn
+						type="submit"
 						color="dark"
 						size="md"
 						:label="isLogin ? 'Log in' : 'Register'"
 						no-caps
 						class="full-width"
-						@click="login"
 					/>
 				</q-card-section>
-			</div>
+			</q-form>
 		</q-card>
 	</q-page>
 </template>

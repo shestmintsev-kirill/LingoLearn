@@ -31,8 +31,12 @@ export default {
 
 	userLSStorageCards(action, payload) {
 		const authStore = useAuthStore()
-		if (action === 'get') return JSON.parse(localStorage[`processedCards_${authStore.user.email}`] ?? 'null')
-		else if (action === 'set' && payload) localStorage[`processedCards_${authStore.user.email}`] = JSON.stringify(payload)
-		else if (action === 'delete') localStorage.removeItem(`processedCards_${authStore.user.email}`)
+		const uid = authStore.user?.uid
+		if (!uid) return null
+
+		const key = `processedCards_${uid}`
+		if (action === 'get') return JSON.parse(localStorage[key] ?? 'null')
+		if (action === 'set' && payload) localStorage[key] = JSON.stringify(payload)
+		if (action === 'delete') localStorage.removeItem(key)
 	}
 }
