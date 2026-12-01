@@ -1,5 +1,6 @@
 <template>
 	<q-btn
+		v-if="!embedded"
 		:disable="disable"
 		flat
 		no-caps
@@ -7,7 +8,7 @@
 		class="q-mb-sm text-body1"
 		icon-right="expand_more"
 		:label="summaryLabel"
-		@click="pickerOpen = true"
+		@click="open"
 	/>
 
 	<q-dialog
@@ -15,8 +16,17 @@
 		position="bottom"
 	>
 		<q-card class="session-picker-card">
-			<q-card-section class="q-pb-sm text-center">
-				<div class="text-subtitle1 text-weight-medium">Cards this session</div>
+			<div class="session-picker-handle-wrap">
+				<div class="session-picker-handle" />
+			</div>
+			<q-card-section class="q-pt-none q-pb-sm text-center">
+				<div class="text-subtitle1 text-weight-medium">Session size</div>
+				<div
+					v-if="dueCount"
+					class="text-caption text-grey-7 q-mt-xs"
+				>
+					{{ dueCount }} due
+				</div>
 			</q-card-section>
 
 			<q-scroll-area
@@ -29,14 +39,30 @@
 						:key="option.value"
 						clickable
 						v-ripple
-						:active="modelValue === option.value"
-						active-class="bg-primary text-white"
-						class="rounded-borders session-picker-item"
+						:class="[
+							'rounded-borders session-picker-item',
+							modelValue === option.value ? 'session-picker-item--active' : ''
+						]"
 						v-close-popup
 						@click="choose(option.value)"
 					>
 						<q-item-section class="text-center">
-							<q-item-label class="text-weight-medium">{{ optionDisplay(option) }}</q-item-label>
+							<q-item-label
+								class="text-weight-medium"
+								:class="modelValue === option.value ? 'text-primary' : ''"
+							>
+								{{ optionDisplay(option) }}
+							</q-item-label>
+						</q-item-section>
+						<q-item-section
+							v-if="modelValue === option.value"
+							side
+						>
+							<q-icon
+								name="check"
+								color="primary"
+								size="sm"
+							/>
 						</q-item-section>
 					</q-item>
 				</q-list>
@@ -61,6 +87,10 @@ const props = defineProps({
 	disable: {
 		type: Boolean,
 		default: false
+	},
+	embedded: {
+		type: Boolean,
+		default: true
 	}
 })
 
@@ -79,13 +109,21 @@ const summaryLabel = computed(() => {
 	if (props.modelValue === 'all') {
 		return props.dueCount ? `All · ${props.dueCount}` : 'All'
 	}
-	return String(props.modelValue)
+	return `${props.modelValue} cards`
 })
 
 const optionDisplay = (option) => {
-	if (option.isAll) return props.dueCount ? `All · ${props.dueCount}` : 'All'
+	if (option.isAll) return 'All'
+	if (option.label) return option.label
 	return String(option.value)
 }
+
+const open = () => {
+	if (props.disable) return
+	pickerOpen.value = true
+}
+
+defineExpose({ open, summaryLabel })
 
 watch(
 	() => props.dueCount,
@@ -109,7 +147,20 @@ const choose = (value) => {
 	width: 100%;
 	max-width: 100%;
 	border-radius: 16px 16px 0 0;
-	padding-bottom: env(safe-area-inset-bottom, 8px);
+	padding-bottom: env(safe-area-inset-bottom, 12px);
+}
+
+.session-picker-handle-wrap {
+	display: flex;
+	justify-content: center;
+	padding: 10px 0 4px;
+}
+
+.session-picker-handle {
+	width: 36px;
+	height: 4px;
+	border-radius: 2px;
+	background: rgba(0, 0, 0, 0.2);
 }
 
 .session-picker-scroll {
@@ -119,5 +170,9 @@ const choose = (value) => {
 .session-picker-item {
 	min-height: 48px;
 	margin-bottom: 2px;
+}
+
+.session-picker-item--active {
+	background: rgba(2, 123, 227, 0.08);
 }
 </style>
