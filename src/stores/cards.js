@@ -120,10 +120,19 @@ export const useCardsStore = defineStore('cards', () => {
 			try {
 				await deleteDoc(userCardDoc(user.value.uid, cardId))
 				if (helpers.userLSStorageCards('get')) {
-					const { refreshCardsIds, secondStepCardsIds } = helpers.userLSStorageCards('get')
+					const {
+						refreshCardsIds = [],
+						secondStepCardsIds = [],
+						sessionCardIds = []
+					} = helpers.userLSStorageCards('get')
 					const updRefreshCards = refreshCardsIds.filter((card) => card.id !== cardId)
 					const updSecondStepCards = secondStepCardsIds.filter((card) => card.id !== cardId)
-					helpers.userLSStorageCards('set', { refreshCardsIds: updRefreshCards, secondStepCardsIds: updSecondStepCards })
+					const updSessionCardIds = sessionCardIds.filter((id) => id !== cardId)
+					helpers.userLSStorageCards('set', {
+						refreshCardsIds: updRefreshCards,
+						secondStepCardsIds: updSecondStepCards,
+						sessionCardIds: updSessionCardIds
+					})
 				}
 				$snackBar.success('Card removed')
 			} catch (error) {
@@ -154,7 +163,11 @@ export const useCardsStore = defineStore('cards', () => {
 		if (!helpers.userLSStorageCards('get')) return
 
 		const docSnap = await getDoc(cardRef)
-		const { refreshCardsIds, secondStepCardsIds } = helpers.userLSStorageCards('get')
+		const {
+			refreshCardsIds = [],
+			secondStepCardsIds = [],
+			sessionCardIds = []
+		} = helpers.userLSStorageCards('get')
 
 		const updFn = (card) => {
 			if (card.id === cardId) return { ...docSnap.data(), id: cardId }
@@ -162,7 +175,11 @@ export const useCardsStore = defineStore('cards', () => {
 		}
 		const updRefreshCards = refreshCardsIds.map(updFn)
 		const updSecondStepCards = secondStepCardsIds.map(updFn)
-		helpers.userLSStorageCards('set', { refreshCardsIds: updRefreshCards, secondStepCardsIds: updSecondStepCards })
+		helpers.userLSStorageCards('set', {
+			refreshCardsIds: updRefreshCards,
+			secondStepCardsIds: updSecondStepCards,
+			sessionCardIds
+		})
 	}
 	const refreshCard = async (cardId) => {
 		$q.dialog({

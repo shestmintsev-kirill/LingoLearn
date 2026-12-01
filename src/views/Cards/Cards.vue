@@ -7,8 +7,16 @@
 			class="shadow-5 border"
 			separator
 		>
-			<div class="absolute-top-right text-h4 q-mr-xs">
+			<div class="absolute-top-right text-h4 q-mr-xs column items-end">
 				<q-badge
+					v-if="sessionCardIds.length"
+					rounded
+					color="secondary"
+					:label="sessionProgress.label"
+					class="q-ma-sm"
+				/>
+				<q-badge
+					v-else
 					rounded
 					color="primary"
 					:label="cardsStore.getToLearnCards?.length"
@@ -66,6 +74,7 @@ import Card from './Card/Card.vue'
 import CardBtns from './CardBtns/CardBtns.vue'
 import helpers from '@/helpers'
 import snackBar from '@/services/snackBar'
+import { filterCardsBySession, getSessionProgress, pickSessionCardIds } from '@/helpers/studySession'
 
 const speakStore = useSpeakStore()
 const tabsStore = useTabsStore()
@@ -74,20 +83,27 @@ const cardsStore = useCardsStore()
 const isSecondShowing = ref(false)
 const refreshCardsIds = ref([])
 const secondStepCardsIds = ref([])
+const sessionCardIds = ref([])
 const translateShowByCardId = ref({})
 const currentIsTranslateShow = ref(false)
 
-const isEmptyCards = computed(() => {
-	return !cardsStore.getToLearnCards?.length
-})
+const dueCardsInSession = computed(() =>
+	filterCardsBySession(cardsStore.getToLearnCards, sessionCardIds.value)
+)
+
 const learnCards = computed(() => {
-	const mainCardsStack = cardsStore.getToLearnCards.filter(
+	const pool = sessionCardIds.value.length ? dueCardsInSession.value : cardsStore.getToLearnCards
+	const mainCardsStack = pool.filter(
 		(card) => !refreshCardsIds.value.map((el) => el.id).includes(card.id) && !secondStepCardsIds.value.map((el) => el.id).includes(card.id)
 	)
-
-	const lastShuffleCards = helpers.shuffleArray([...refreshCardsIds.value, ...secondStepCardsIds.value])
+	const sessionRefresh = filterCardsBySession(refreshCardsIds.value, sessionCardIds.value)
+	const sessionSecond = filterCardsBySession(secondStepCardsIds.value, sessionCardIds.value)
+	const lastShuffleCards = helpers.shuffleArray([...sessionRefresh, ...sessionSecond])
 	return [...mainCardsStack, ...lastShuffleCards]
 })
+
+const isEmptyCards = computed(() => !learnCards.value.length)
+const sessionProgress = computed(() => getSessionProgress(sessionCardIds.value, learnCards.value))
 
 const syncCurrentCardPresentation = (card) => {
 	if (!card?.id) {
@@ -118,21 +134,39 @@ const getCurrentCard = computed(() => {
 
 watch(learnCards, (nv) => {
 	if (!nv.length) {
+		const sessionTotal = sessionCardIds.value.length
+		const dueLeft = cardsStore.getToLearnCards?.length ?? 0
+		if (sessionTotal) {
+			const message =
+				dueLeft > 0
+					? `Session complete: ${sessionTotal} cards. Still to learn: ${dueLeft}`
+					: `Session complete: ${sessionTotal} cards.`
+			snackBar.success(message)
+		}
 		helpers.userLSStorageCards('delete')
 		tabsStore.setTab('Home')
 	} else {
 		helpers.userLSStorageCards('set', {
 			refreshCardsIds: refreshCardsIds.value,
-			secondStepCardsIds: secondStepCardsIds.value
+			secondStepCardsIds: secondStepCardsIds.value,
+			sessionCardIds: sessionCardIds.value
 		})
 	}
 })
 
 onMounted(() => {
-	if (helpers.userLSStorageCards('get')) {
-		const { refreshCardsIds: refreshLS, secondStepCardsIds: secondStepLS } = helpers.userLSStorageCards('get')
-		refreshCardsIds.value = refreshLS
-		secondStepCardsIds.value = secondStepLS
+	const stored = helpers.userLSStorageCards('get')
+	if (stored) {
+		refreshCardsIds.value = stored.refreshCardsIds ?? []
+		secondStepCardsIds.value = stored.secondStepCardsIds ?? []
+		sessionCardIds.value = stored.sessionCardIds ?? []
+	} else if (cardsStore.getToLearnCards?.length) {
+		sessionCardIds.value = pickSessionCardIds(cardsStore.getToLearnCards, null, helpers.shuffleArray)
+		helpers.userLSStorageCards('set', {
+			refreshCardsIds: [],
+			secondStepCardsIds: [],
+			sessionCardIds: sessionCardIds.value
+		})
 	}
 	nextTick(() => {
 		if (!getCurrentCard.value.isTranslateShow) {
@@ -199,6 +233,7 @@ const cardClickHandler = (currentStateOfCard) => {
 const cardDeleteHandler = (cardId) => {
 	secondStepCardsIds.value = secondStepCardsIds.value.filter((card) => card.id !== cardId)
 	refreshCardsIds.value = refreshCardsIds.value.filter((card) => card.id !== cardId)
+	sessionCardIds.value = sessionCardIds.value.filter((id) => id !== cardId)
 	isSecondShowing.value = false
 }
 const cardEditHandler = (updCard) => {

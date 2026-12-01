@@ -35,8 +35,22 @@ export default {
 		if (!uid) return null
 
 		const key = `processedCards_${uid}`
-		if (action === 'get') return JSON.parse(localStorage[key] ?? 'null')
-		if (action === 'set' && payload) localStorage[key] = JSON.stringify(payload)
+		if (action === 'get') {
+			const stored = JSON.parse(localStorage[key] ?? 'null')
+			if (!stored) return null
+			return {
+				refreshCardsIds: stored.refreshCardsIds ?? [],
+				secondStepCardsIds: stored.secondStepCardsIds ?? [],
+				sessionCardIds: stored.sessionCardIds ?? []
+			}
+		}
+		if (action === 'set' && payload) {
+			localStorage[key] = JSON.stringify({
+				refreshCardsIds: payload.refreshCardsIds ?? [],
+				secondStepCardsIds: payload.secondStepCardsIds ?? [],
+				sessionCardIds: payload.sessionCardIds ?? []
+			})
+		}
 		if (action === 'delete') localStorage.removeItem(key)
 	}
 }
