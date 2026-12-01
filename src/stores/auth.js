@@ -31,14 +31,16 @@ const welcomeCard = {
 
 const migrateLegacyCards = async (uid, email) => {
 	const target = userCardsCollection(uid)
-	if (!(await getDocs(target)).empty) return
-
-	const legacySnap = await getDocs(legacyCardsCollection(email))
+	const [targetSnap, legacySnap] = await Promise.all([getDocs(target), getDocs(legacyCardsCollection(email))])
 	if (legacySnap.empty) return
 
-	for (let i = 0; i < legacySnap.docs.length; i += BATCH_LIMIT) {
+	const targetIds = new Set(targetSnap.docs.map((snap) => snap.id))
+	const docsToCopy = legacySnap.docs.filter((snap) => !targetIds.has(snap.id))
+	if (!docsToCopy.length) return
+
+	for (let i = 0; i < docsToCopy.length; i += BATCH_LIMIT) {
 		const batch = writeBatch(db)
-		legacySnap.docs.slice(i, i + BATCH_LIMIT).forEach((cardSnap) => {
+		docsToCopy.slice(i, i + BATCH_LIMIT).forEach((cardSnap) => {
 			batch.set(doc(target, cardSnap.id), cardSnap.data())
 		})
 		await batch.commit()
@@ -74,12 +76,15 @@ export const useAuthStore = defineStore('auth', () => {
 	}
 	const createUserCollection = async () => {
 		const { uid, email } = user.value
+		const legacySnap = await getDocs(legacyCardsCollection(email))
 
 		await migrateLegacyCards(uid, email)
 		await migrateLegacySettings(uid, email)
 
 		const cardsSnap = await getDocs(userCardsCollection(uid))
 		if (cardsSnap.size > 0) return
+
+		if (!legacySnap.empty) return
 
 		const settingsSnap = await getDoc(userSettingsDoc(uid))
 		if (!settingsSnap.exists()) {
