@@ -46,13 +46,24 @@
 					color="grey-6"
 				/>
 			</div>
+			<q-separator inset class="q-mb-sm" />
+			<q-toggle
+				v-model="speakStore.withShuffle"
+				dense
+				color="primary"
+				label="Shuffle sides"
+				class="q-px-xs"
+			/>
 		</q-card-section>
 	</q-card>
 </template>
 
 <script setup>
 import { computed, ref } from 'vue'
+import { useSpeakStore } from '@/stores/speak'
 import StudySessionSizePicker from '@/components/StudySessionSizePicker/StudySessionSizePicker.vue'
+
+const speakStore = useSpeakStore()
 
 const props = defineProps({
 	modelValue: {

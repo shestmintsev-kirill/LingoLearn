@@ -1,7 +1,10 @@
 <template>
 	<q-layout view="lHh Lpr lFf">
 		<AppUpdateBanner />
-		<q-page-container class="light-blue-1">
+		<q-page-container
+			class="light-blue-1"
+			:class="{ 'app-shell--tabs': !!authStore.user }"
+		>
 			<div
 				v-if="authStore.user === undefined"
 				class="flex flex-center"

@@ -1,62 +1,64 @@
 <template>
 	<q-card
-		class="my-card bg-grey-1 flex justify-center"
-		style="height: calc(100svh - 180px)"
+		flat
+		square
+		class="study-flashcard bg-grey-1"
 		@click="cardClickHandler"
-		@touchmove="cardClickHandler"
 	>
-		<q-card-section class="flex column items-center justify-center">
-			<div class="row items-center no-wrap">
-				<q-btn
-					v-show="!!card?.word && currentStateOfCard === 'word'"
-					class="speakBtn"
-					flat
-					round
-					@click.stop="speakStore.speak(card.word)"
-				>
-					<q-icon
-						:name="speakStore.isSpeaking && speakStore.speakingText === card.word ? 'stop_circle' : 'play_arrow'"
-						:color="speakStore.isSpeaking && speakStore.speakingText === card.word ? 'red' : 'green'"
-						size="32px"
-					/>
-				</q-btn>
-				<div class="text-h6 relative-position text-center">
-					<q-icon
-						v-if="isBlurCard"
-						class="absolute-center z-top"
-						name="visibility"
-						color="grey-7"
-						size="32px"
-						@click.stop="toVisible"
-					/>
-					<span :class="{ blur: isBlurCard }">
-						{{ card[currentStateOfCard] }}
-					</span>
+		<div class="study-flashcard__body">
+			<div class="study-flashcard__content">
+				<div class="row items-center no-wrap justify-center">
+					<q-btn
+						v-show="!!card?.word && currentStateOfCard === 'word'"
+						class="speakBtn"
+						flat
+						round
+						@click.stop="speakStore.speak(card.word)"
+					>
+						<q-icon
+							:name="speakStore.isSpeaking && speakStore.speakingText === card.word ? 'stop_circle' : 'play_arrow'"
+							:color="speakStore.isSpeaking && speakStore.speakingText === card.word ? 'red' : 'green'"
+							size="32px"
+						/>
+					</q-btn>
+					<div class="text-h6 relative-position text-center">
+						<q-icon
+							v-if="isBlurCard"
+							class="absolute-center z-top"
+							name="visibility"
+							color="grey-7"
+							size="32px"
+							@click.stop="toVisible"
+						/>
+						<span :class="{ blur: isBlurCard }">
+							{{ card[currentStateOfCard] }}
+						</span>
+					</div>
 				</div>
-			</div>
-			<div
-				v-if="!!card?.example && currentStateOfCard === 'word'"
-				class="row q-mt-md items-center no-wrap"
-			>
-				<q-btn
-					flat
-					round
-					@click.stop="speakStore.speak(card.example)"
-				>
-					<q-icon
-						:name="speakStore.isSpeaking && speakStore.speakingText === card.example ? 'stop_circle' : 'play_arrow'"
-						:color="speakStore.isSpeaking && speakStore.speakingText === card.example ? 'red' : 'green'"
-						size="24px"
-					/>
-				</q-btn>
 				<div
-					class="text-subtitle2"
-					:class="{ blur: isBlurCard }"
+					v-if="!!card?.example && currentStateOfCard === 'word'"
+					class="row q-mt-md items-center no-wrap justify-center"
 				>
-					{{ card.example }}
+					<q-btn
+						flat
+						round
+						@click.stop="speakStore.speak(card.example)"
+					>
+						<q-icon
+							:name="speakStore.isSpeaking && speakStore.speakingText === card.example ? 'stop_circle' : 'play_arrow'"
+							:color="speakStore.isSpeaking && speakStore.speakingText === card.example ? 'red' : 'green'"
+							size="24px"
+						/>
+					</q-btn>
+					<div
+						class="text-subtitle2 text-center"
+						:class="{ blur: isBlurCard }"
+					>
+						{{ card.example }}
+					</div>
 				</div>
 			</div>
-		</q-card-section>
+		</div>
 	</q-card>
 </template>
 <script setup>
@@ -75,22 +77,16 @@ const speakStore = useSpeakStore()
 const visibleState = ref(true)
 
 const isBlurCard = computed(() => {
-	if (!speakStore.withShuffle) return false //TODO should add separate setting for blur within high lvl of learn particular word
+	if (!speakStore.withShuffle) return false
 	return currentStateOfCard.value === 'word' && props.card?.level > 4 && visibleState.value && !props.isSecondShowing
 })
 const currentStateOfCard = computed(() => {
-	// Case if Shuffle is turned off
 	if (!speakStore.withShuffle) return props.isSecondShowing ? 'translate' : 'word'
-	// First showing and new card
 	if (!props.isSecondShowing && !props.cardIsExistInSecondStep(props.card.id)) return props.card.isTranslateShow ? 'translate' : 'word'
-	// First showing and card in second step
 	if (!props.isSecondShowing && props.cardIsExistInSecondStep(props.card.id)) return props.card.firstWasTranslate ? 'word' : 'translate'
-	// Second showing and new card
 	if (props.isSecondShowing && !props.cardIsExistInSecondStep(props.card.id)) return props.card.isTranslateShow ? 'word' : 'translate'
-	// Second showing and card in second step
 	if (props.isSecondShowing && props.cardIsExistInSecondStep(props.card.id)) return props.card.firstWasTranslate ? 'translate' : 'word'
 	return console.warn("Card's state not found")
-	// TODO to improve DevExp
 })
 
 onMounted(() => {
@@ -107,4 +103,28 @@ const cardClickHandler = () => {
 	emits('clickHandler', currentStateOfCard)
 }
 </script>
-<style lang="scss" scoped></style>
+<style lang="scss" scoped>
+.study-flashcard {
+	width: 100%;
+	height: 100%;
+	min-height: 100%;
+	display: grid;
+	place-items: center;
+	box-shadow: none;
+	background: $grey-1 !important;
+}
+
+.study-flashcard__body {
+	width: 100%;
+	height: 100%;
+	display: grid;
+	place-items: center;
+	padding: 24px 16px;
+	box-sizing: border-box;
+}
+
+.study-flashcard__content {
+	width: 100%;
+	max-width: 100%;
+}
+</style>
