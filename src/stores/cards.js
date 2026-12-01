@@ -1,10 +1,9 @@
 import { db } from '@/plugins/firebase'
 import { userCardDoc, userCardsCollection } from '@/helpers/firestoreUser'
-import { addDoc, deleteDoc, doc, getDoc, updateDoc, writeBatch } from 'firebase/firestore'
+import { addDoc, deleteDoc, doc, getDoc, onSnapshot, updateDoc, writeBatch } from 'firebase/firestore'
 import { defineStore, storeToRefs } from 'pinia'
 import { useQuasar } from 'quasar'
-import { computed } from 'vue'
-import { useCollection } from 'vuefire'
+import { computed, ref, watch } from 'vue'
 import { useAuthStore } from './auth'
 import AddingCardDialog from '@/components/CardDialog/CardDialog.vue'
 import BulkImportDialog from '@/components/BulkImportDialog/BulkImportDialog.vue'
@@ -55,15 +54,39 @@ export const useCardsStore = defineStore('cards', () => {
 		return userCardsCollection(uid)
 	}
 
-	// state
-	const cards = useCollection(() => {
-		const uid = user.value?.uid
-		return uid ? userCardsCollection(uid) : null
-	})
-	// state
+	const cards = ref([])
+	let unsubscribeCards = null
+
+	const bindCardsCollection = (uid) => {
+		unsubscribeCards?.()
+		unsubscribeCards = null
+		cards.value = []
+
+		if (!uid) return
+
+		unsubscribeCards = onSnapshot(
+			userCardsCollection(uid),
+			(snapshot) => {
+				cards.value = snapshot.docs.map((docSnap) => ({
+					id: docSnap.id,
+					...docSnap.data()
+				}))
+			},
+			(error) => {
+				console.warn(error)
+				$snackBar.error('Failed to load cards')
+			}
+		)
+	}
+
+	watch(
+		() => user.value?.uid,
+		(uid) => bindCardsCollection(uid),
+		{ immediate: true }
+	)
 
 	// getters
-	const sourceCards = computed(() => cards.value ?? [])
+	const sourceCards = computed(() => cards.value)
 	const getCards = computed(() => sourceCards.value)
 
 	const getToLearnCards = computed(() =>
