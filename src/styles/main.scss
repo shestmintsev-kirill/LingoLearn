@@ -8,10 +8,34 @@ body {
 	background-color: $light-blue-1;
 }
 
+.q-layout {
+	height: 100dvh;
+	height: 100svh;
+}
+
 .border {
 	border-radius: 15px;
 }
 
 .blur {
 	filter: blur(5px);
+}
+
+.app-page-container {
+	width: 100%;
+	max-width: 400px;
+	margin: 0 auto;
+	box-sizing: border-box;
+}
+
+/* Scroll lives here (body has overflow:hidden + touch-action:none for PWA) */
+.app-shell--tabs {
+	box-sizing: border-box;
+	height: 100dvh;
+	height: 100svh;
+	overflow-x: hidden;
+	overflow-y: auto;
+	-webkit-overflow-scrolling: touch;
+	touch-action: pan-y;
+	overscroll-behavior-y: contain;
 }

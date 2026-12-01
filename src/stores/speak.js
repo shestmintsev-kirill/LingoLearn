@@ -20,6 +20,7 @@ export const useSpeakStore = defineStore('speak', () => {
 	const currentLanguage = ref('en')
 	const withShuffle = ref(true)
 	const isRestoringSettings = ref(false)
+	const settingsHydrated = ref(false)
 	const pendingSavedVoice = ref(null)
 	const isSafariVoiceInitialized = ref(false)
 
@@ -104,17 +105,24 @@ export const useSpeakStore = defineStore('speak', () => {
 			withShuffle: userShuffleSetting
 		} = settings
 
+		isRestoringSettings.value = true
 		pendingSavedVoice.value = userCurrentVoice
 		rate.value = userRate
 		pitch.value = userPitch
 		withShuffle.value = userShuffleSetting
-		isRestoringSettings.value = true
 		currentLanguage.value = lang
-		isRestoringSettings.value = false
 		resolveCurrentVoice()
+		isRestoringSettings.value = false
+		settingsHydrated.value = false
+		setTimeout(() => {
+			settingsHydrated.value = true
+		}, 800)
 	}
 
-	const saveUserSettings = async () => {
+	let saveSettingsTimer = null
+	let lastSaveToastAt = 0
+
+	const saveUserSettings = async ({ showToast = true } = {}) => {
 		try {
 			const payload = {
 				pitch: pitch.value,
@@ -125,11 +133,25 @@ export const useSpeakStore = defineStore('speak', () => {
 			}
 			if (!userRef.value) return
 			await setDoc(userRef.value, payload, { merge: true })
-			$snackBar.success('Saved!')
+			if (showToast) {
+				const now = Date.now()
+				if (now - lastSaveToastAt > 2000) {
+					$snackBar.success('Saved!')
+					lastSaveToastAt = now
+				}
+			}
 		} catch (error) {
 			$snackBar.error('Some error')
 			console.warn(error)
 		}
+	}
+
+	const scheduleSaveUserSettings = () => {
+		if (isRestoringSettings.value || !settingsHydrated.value) return
+		clearTimeout(saveSettingsTimer)
+		saveSettingsTimer = setTimeout(() => {
+			saveUserSettings({ showToast: true })
+		}, 500)
 	}
 
 	const loadVoices = () => {
@@ -157,9 +179,12 @@ export const useSpeakStore = defineStore('speak', () => {
 			if (getPreparedVoices.value.length) {
 				currentVoice.value = getPreparedVoices.value[0]
 			}
+			scheduleSaveUserSettings()
 		},
 		{ flush: 'sync' }
 	)
+
+	watch([pitch, rate, currentVoice, withShuffle], scheduleSaveUserSettings, { deep: true })
 
 	return {
 		voices,

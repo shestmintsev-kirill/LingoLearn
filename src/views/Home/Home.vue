@@ -16,6 +16,32 @@
 				:due-count="dueCount"
 				@start="startStudy"
 			/>
+			<q-card
+				v-if="!dueCount"
+				bordered
+				class="home-empty-cta bg-grey-1 shadow-1 q-mt-md full-width"
+			>
+				<q-card-section class="text-center">
+					<div class="text-body2 text-grey-8 q-mb-md">No cards to learn right now.</div>
+					<div class="row q-gutter-sm justify-center">
+						<q-btn
+							no-caps
+							rounded
+							color="primary"
+							label="Add card"
+							@click="cardsStore.showAddingCardDialog()"
+						/>
+						<q-btn
+							no-caps
+							rounded
+							outline
+							color="primary"
+							label="Bulk import"
+							@click="cardsStore.showBulkImportDialog()"
+						/>
+					</div>
+				</q-card-section>
+			</q-card>
 		</div>
 		<CardsSection
 			:cardsShow="cardsShow"
@@ -126,4 +152,9 @@ const startStudy = () => {
 }
 </script>
 
-<style lang="scss" scoped></style>
+<style lang="scss" scoped>
+.home-empty-cta {
+	max-width: 280px;
+	border-radius: 12px;
+}
+</style>
