@@ -39,7 +39,7 @@
 					</div>
 				</div>
 				<div
-					v-if="!!card?.example && currentStateOfCard === 'word'"
+					v-if="speakStore.showExamples && !!card?.example && currentStateOfCard === 'word'"
 					class="row q-mt-md items-center no-wrap justify-center"
 				>
 					<q-btn

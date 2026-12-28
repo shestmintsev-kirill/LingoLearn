@@ -19,6 +19,7 @@ export const useSpeakStore = defineStore('speak', () => {
 	const speakingText = ref('')
 	const currentLanguage = ref('en')
 	const withShuffle = ref(true)
+	const showExamples = ref(true)
 	const isRestoringSettings = ref(false)
 	const settingsHydrated = ref(false)
 	const pendingSavedVoice = ref(null)
@@ -85,7 +86,8 @@ export const useSpeakStore = defineStore('speak', () => {
 		currentVoice: null,
 		pitch: 1,
 		rate: 1,
-		withShuffle: true
+		withShuffle: true,
+		showExamples: true
 	}
 
 	const initUserSettings = async () => {
@@ -102,7 +104,8 @@ export const useSpeakStore = defineStore('speak', () => {
 			currentVoice: userCurrentVoice,
 			pitch: userPitch,
 			lang,
-			withShuffle: userShuffleSetting
+			withShuffle: userShuffleSetting,
+			showExamples: userShowExamples
 		} = settings
 
 		isRestoringSettings.value = true
@@ -110,6 +113,7 @@ export const useSpeakStore = defineStore('speak', () => {
 		rate.value = userRate
 		pitch.value = userPitch
 		withShuffle.value = userShuffleSetting
+		showExamples.value = userShowExamples
 		currentLanguage.value = lang
 		resolveCurrentVoice()
 		isRestoringSettings.value = false
@@ -129,7 +133,8 @@ export const useSpeakStore = defineStore('speak', () => {
 				rate: rate.value,
 				currentVoice: currentVoice.value,
 				lang: currentLanguage.value,
-				withShuffle: withShuffle.value
+				withShuffle: withShuffle.value,
+				showExamples: showExamples.value
 			}
 			if (!userRef.value) return
 			await setDoc(userRef.value, payload, { merge: true })
@@ -184,7 +189,7 @@ export const useSpeakStore = defineStore('speak', () => {
 		{ flush: 'sync' }
 	)
 
-	watch([pitch, rate, currentVoice, withShuffle], scheduleSaveUserSettings, { deep: true })
+	watch([pitch, rate, currentVoice, withShuffle, showExamples], scheduleSaveUserSettings, { deep: true })
 
 	return {
 		voices,
@@ -193,6 +198,7 @@ export const useSpeakStore = defineStore('speak', () => {
 		currentVoice,
 		getPreparedVoices,
 		withShuffle,
+		showExamples,
 		initUserSettings,
 		saveUserSettings,
 		setSpeechSynthesis,

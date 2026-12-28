@@ -67,6 +67,22 @@
 			class="bg-white shadow-1"
 		>
 			<q-card-section>
+				<div class="text-subtitle2 text-weight-medium q-mb-sm">Cards</div>
+				<q-toggle
+					v-model="speakStore.showExamples"
+					class="full-width justify-between"
+					color="primary"
+					label="Show examples while studying"
+					left-label
+				/>
+			</q-card-section>
+		</q-card>
+
+		<q-card
+			bordered
+			class="bg-white shadow-1"
+		>
+			<q-card-section>
 				<div class="text-subtitle2 text-weight-medium q-mb-md">Voice</div>
 				<q-option-group
 					v-model="speakStore.currentLanguage"

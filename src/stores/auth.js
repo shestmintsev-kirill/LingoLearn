@@ -27,7 +27,8 @@ const defaultUserSettings = {
 	currentVoice: null,
 	pitch: 1,
 	rate: 1,
-	withShuffle: true
+	withShuffle: true,
+	showExamples: true
 }
 
 const welcomeCard = {
