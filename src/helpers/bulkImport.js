@@ -52,12 +52,12 @@ export const parseBulkWordsJson = (rawJson, existingWords = []) => {
 export const BULK_IMPORT_JSON_EXAMPLE = `[
   {
     "word": "apple",
-    "translate": "яблоко",
+    "translate": "🍎",
     "example": "I eat an apple every day."
   },
   {
     "word": "run",
-    "translate": "бежать",
+    "translate": "🏃",
     "example": "I run every morning."
   }
 ]`

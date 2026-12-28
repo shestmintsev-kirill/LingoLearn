@@ -22,12 +22,13 @@ import { useCurrentUser, useFirebaseAuth } from 'vuefire'
 
 const BATCH_LIMIT = 500
 
+// An emoji instead of a translation: the user's native language is unknown
 const welcomeCard = {
 	date: new Date().toISOString(),
-	example: 'You start from your first word',
+	example: 'Hello! Nice to meet you.',
 	level: 1,
-	translate: 'Ваше первое слово',
-	word: 'Your first word'
+	translate: '👋',
+	word: 'Hello'
 }
 
 const migrateLegacyCards = async (uid, email) => {
