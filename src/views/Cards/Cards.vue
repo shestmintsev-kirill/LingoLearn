@@ -224,7 +224,9 @@ watch(
 const getCurrentCard = computed(() => {
 	const card = learnCards.value[0]
 	if (!card) return {}
-	return { ...card, id: card.id, isTranslateShow: currentIsTranslateShow.value }
+	// Session queues keep copies of cards, so the level there is outdated after "Again" or a reset
+	const level = cardsStore.getCards.find(({ id }) => id === card.id)?.level ?? card.level
+	return { ...card, level, isTranslateShow: currentIsTranslateShow.value }
 })
 
 watch(learnCards, (nv) => {
