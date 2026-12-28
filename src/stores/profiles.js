@@ -1,7 +1,8 @@
-import { deleteField, getDoc, setDoc, updateDoc } from 'firebase/firestore'
+import { deleteField, setDoc, updateDoc } from 'firebase/firestore'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { userSettingsDoc } from '@/helpers/firestoreUser'
+import { applyWrite, loadDoc } from '@/helpers/offline'
 import {
 	buildDefaultProfile,
 	buildNewProfile,
@@ -23,10 +24,10 @@ export const useProfilesStore = defineStore('profiles', () => {
 
 	const getSettingsRef = () => userSettingsDoc(authStore.user.uid)
 	// Merges field by field, so devices do not overwrite each other's profiles
-	const save = (patch) => setDoc(getSettingsRef(), patch, { merge: true })
+	const save = (patch) => applyWrite(setDoc(getSettingsRef(), patch, { merge: true }))
 
 	const loadProfiles = async () => {
-		const settings = (await getDoc(getSettingsRef())).data() ?? {}
+		const settings = (await loadDoc(getSettingsRef())).data() ?? {}
 		const hasProfiles = Object.keys(settings.profiles ?? {}).length > 0
 
 		profilesById.value = hasProfiles ? settings.profiles : { [DEFAULT_PROFILE_ID]: buildDefaultProfile(settings) }
@@ -57,7 +58,7 @@ export const useProfilesStore = defineStore('profiles', () => {
 
 	const removeProfile = async (id) => {
 		if (!profilesById.value[id] || profiles.value.length < 2) return
-		await updateDoc(getSettingsRef(), { [`profiles.${id}`]: deleteField() })
+		await applyWrite(updateDoc(getSettingsRef(), { [`profiles.${id}`]: deleteField() }))
 		const { [id]: removed, ...rest } = profilesById.value // eslint-disable-line no-unused-vars
 		// Removed first, so a pending settings save cannot write the profile back
 		profilesById.value = rest

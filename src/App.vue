@@ -23,11 +23,9 @@ import { useQuasar } from 'quasar'
 import { useAuthStore } from './stores/auth'
 import Auth from './views/Auth/Auth.vue'
 import appView from './views/Layout/Layout.vue'
-import useNetworkConnection from './hooks/useNetworkConnection.js'
 import AppUpdateBanner from '@/components/AppUpdateBanner/AppUpdateBanner.vue'
 import { syncThemeColor } from '@/services/theme'
 
-useNetworkConnection()
 const $q = useQuasar()
 const authStore = useAuthStore()
 

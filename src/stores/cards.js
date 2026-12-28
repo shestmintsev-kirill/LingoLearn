@@ -1,6 +1,6 @@
 import { db } from '@/plugins/firebase'
 import { userCardDoc, userCardsCollection } from '@/helpers/firestoreUser'
-import { addDoc, deleteDoc, doc, getDoc, onSnapshot, updateDoc, writeBatch } from 'firebase/firestore'
+import { addDoc, deleteDoc, doc, onSnapshot, updateDoc, writeBatch } from 'firebase/firestore'
 import { defineStore, storeToRefs } from 'pinia'
 import { useQuasar } from 'quasar'
 import { computed, ref, watch } from 'vue'
@@ -10,6 +10,7 @@ import AddingCardDialog from '@/components/CardDialog/CardDialog.vue'
 import BulkImportDialog from '@/components/BulkImportDialog/BulkImportDialog.vue'
 import $snackBar from '@/services/snackBar'
 import helpers from '@/helpers'
+import { applyWrite } from '@/helpers/offline'
 import { calculateIntervals, levelLines } from '@/helpers/cardIntervals'
 import { filterCardsByProfile, getCardsOwnedByProfile, sessionStorageKey } from '@/helpers/profiles'
 
@@ -94,7 +95,8 @@ export const useCardsStore = defineStore('cards', () => {
 	// actions
 	const addNewWord = async (form) => {
 		const { word, translate, example = '' } = form
-		await addDoc(getCardsRef(), { word, translate, example, date: new Date().toISOString(), level: 1, profileId: profilesStore.activeProfileId })
+		const card = { word, translate, example, date: new Date().toISOString(), level: 1, profileId: profilesStore.activeProfileId }
+		await applyWrite(addDoc(getCardsRef(), card))
 		$snackBar.success('Card added')
 	}
 	const bulkAddWords = async (words) => {
@@ -113,7 +115,7 @@ export const useCardsStore = defineStore('cards', () => {
 					batch.set(docRef, { word, translate, example, date, level: 1, profileId })
 				})
 
-				await batch.commit()
+				await applyWrite(batch.commit())
 			}
 
 			$snackBar.success(`Added ${words.length} cards`)
@@ -126,7 +128,7 @@ export const useCardsStore = defineStore('cards', () => {
 	const deleteCard = async (cardId, withConfirm = false, afterRemovingCb = () => ({})) => {
 		const removeHandler = async () => {
 			try {
-				await deleteDoc(userCardDoc(user.value.uid, cardId))
+				await applyWrite(deleteDoc(userCardDoc(user.value.uid, cardId)))
 				if (helpers.userLSStorageCards('get')) {
 					const {
 						refreshCardsIds = [],
@@ -172,25 +174,20 @@ export const useCardsStore = defineStore('cards', () => {
 		for (let i = 0; i < ownedCards.length; i += BATCH_LIMIT) {
 			const batch = writeBatch(db)
 			ownedCards.slice(i, i + BATCH_LIMIT).forEach(({ id }) => batch.delete(userCardDoc(uid, id)))
-			await batch.commit()
+			await applyWrite(batch.commit())
 		}
 		await profilesStore.removeProfile(profileId)
 		localStorage.removeItem(sessionStorageKey(uid, profileId))
 	}
 	const updateCard = async (cardId, body) => {
-		const cardRef = userCardDoc(user.value.uid, cardId)
-		await updateDoc(cardRef, body)
+		await applyWrite(updateDoc(userCardDoc(user.value.uid, cardId), body))
 
-		if (!helpers.userLSStorageCards('get')) return
-
-		const docSnap = await getDoc(cardRef)
 		const stored = helpers.userLSStorageCards('get')
-		// The session could be finished while the server was answering
 		if (!stored) return
 		const { refreshCardsIds, secondStepCardsIds, sessionCardIds } = stored
 
 		const updFn = (card) => {
-			if (card.id === cardId) return { ...docSnap.data(), id: cardId }
+			if (card.id === cardId) return { ...card, ...body }
 			return card
 		}
 		const updRefreshCards = refreshCardsIds.map(updFn)

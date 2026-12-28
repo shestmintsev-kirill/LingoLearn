@@ -16,7 +16,19 @@ import {
 	signOut
 } from 'firebase/auth'
 import { getFirebaseAuthErrorMessage } from '@/helpers/authErrors'
-import { addDoc, doc, getDoc, getDocs, setDoc, writeBatch } from 'firebase/firestore'
+import {
+	addDoc,
+	clearIndexedDbPersistence,
+	doc,
+	getDocFromCache,
+	getDocFromServer,
+	getDocsFromServer,
+	setDoc,
+	terminate,
+	waitForPendingWrites,
+	writeBatch
+} from 'firebase/firestore'
+import { withTimeout } from '@/helpers/offline'
 import { defineStore } from 'pinia'
 import { useCurrentUser, useFirebaseAuth } from 'vuefire'
 
@@ -33,7 +45,10 @@ const welcomeCard = {
 
 const migrateLegacyCards = async (uid, email) => {
 	const target = userCardsCollection(uid)
-	const [targetSnap, legacySnap] = await Promise.all([getDocs(target), getDocs(legacyCardsCollection(email))])
+	const [targetSnap, legacySnap] = await Promise.all([
+		getDocsFromServer(target),
+		getDocsFromServer(legacyCardsCollection(email))
+	])
 	if (legacySnap.empty) return
 
 	const targetIds = new Set(targetSnap.docs.map((snap) => snap.id))
@@ -51,9 +66,9 @@ const migrateLegacyCards = async (uid, email) => {
 
 const migrateLegacySettings = async (uid, email) => {
 	const target = userSettingsDoc(uid)
-	if ((await getDoc(target)).exists()) return
+	if ((await getDocFromServer(target)).exists()) return
 
-	const legacySnap = await getDoc(legacySettingsDoc(email))
+	const legacySnap = await getDocFromServer(legacySettingsDoc(email))
 	if (legacySnap.exists()) {
 		await setDoc(target, legacySnap.data())
 	}
@@ -109,8 +124,16 @@ export const useAuthStore = defineStore('auth', () => {
 			snackBar.error(getFirebaseAuthErrorMessage(error))
 		}
 	}
+	/** Leaves no cards on the device. Changes that have not reached the server are kept until the next login */
+	const clearLocalData = async () => {
+		const isSynced = navigator.onLine && (await withTimeout(waitForPendingWrites(db).then(() => true), 3000, false))
+		if (!isSynced) return
+		await terminate(db)
+		await clearIndexedDbPersistence(db)
+	}
 	const logout = async () => {
 		try {
+			await clearLocalData().catch(console.warn)
 			await signOut(auth)
 			location.reload()
 		} catch (error) {
@@ -122,13 +145,16 @@ export const useAuthStore = defineStore('auth', () => {
 		const { uid, email } = user.value
 		const settingsRef = userSettingsDoc(uid)
 		// Runs once per account: repeating the legacy copy would bring deleted cards back
-		if ((await getDoc(settingsRef)).data()?.legacyMigrated) return
+		const isMigrated = (snap) => Boolean(snap?.data()?.legacyMigrated)
+		if (isMigrated(await getDocFromCache(settingsRef).catch(() => null))) return
+		// Only server data from here: an empty cache must not look like an empty account
+		if (isMigrated(await getDocFromServer(settingsRef))) return
 
-		const legacySnap = await getDocs(legacyCardsCollection(email))
+		const legacySnap = await getDocsFromServer(legacyCardsCollection(email))
 		await migrateLegacyCards(uid, email)
 		await migrateLegacySettings(uid, email)
 
-		const cardsSnap = await getDocs(userCardsCollection(uid))
+		const cardsSnap = await getDocsFromServer(userCardsCollection(uid))
 		if (!cardsSnap.size && legacySnap.empty) await addDoc(userCardsCollection(uid), welcomeCard)
 
 		await setDoc(settingsRef, { legacyMigrated: true }, { merge: true })

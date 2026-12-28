@@ -8,7 +8,22 @@
 				v-if="loading"
 				class="app-spinner-page"
 			>
+				<div
+					v-if="loadError"
+					class="shell__error"
+				>
+					<h1 class="app-title">Could not load your cards</h1>
+					<p class="app-muted">Check the connection and try again.</p>
+					<q-btn
+						unelevated
+						color="primary"
+						class="btn-large q-px-lg"
+						label="Try again"
+						@click="load"
+					/>
+				</div>
 				<q-spinner
+					v-else
 					color="primary"
 					size="3em"
 				/>
@@ -21,6 +36,13 @@
 				<component :is="views[tabsStore.tab]" />
 			</transition>
 		</main>
+		<div
+			v-if="!loading && !isOnline"
+			class="shell__offline"
+			role="status"
+		>
+			Offline. Changes will be sent later.
+		</div>
 		<nav
 			v-if="!loading && tabsStore.tab !== 'Cards'"
 			class="tab-bar"
@@ -55,6 +77,7 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import { useOnline } from '@vueuse/core'
 import { useSpeakStore } from '@/stores/speak'
 import { useTabsStore } from '@/stores/tabs'
 import { useCardsStore } from '@/stores/cards'
@@ -80,6 +103,8 @@ const authStore = useAuthStore()
 const profilesStore = useProfilesStore()
 
 const loading = ref(true)
+const loadError = ref(false)
+const isOnline = useOnline()
 const scrollRef = ref(null)
 
 const dueCount = computed(() => cardsStore.getToLearnCards.length)
@@ -89,12 +114,23 @@ watch(
 	() => scrollRef.value?.scrollTo(0, 0)
 )
 
-onMounted(async () => {
-	await authStore.createUserCollection()
-	await profilesStore.loadProfiles()
+const load = async () => {
+	loadError.value = false
+	try {
+		await authStore.createUserCollection()
+		await profilesStore.loadProfiles()
+	} catch (error) {
+		console.warn(error)
+		loadError.value = true
+		return
+	}
 	speakStore.setSpeechSynthesis()
 	loading.value = false
-})
+	// Asks the browser not to evict the saved cards when the device runs low on space
+	navigator.storage?.persist?.().catch(() => {})
+}
+
+onMounted(load)
 </script>
 
 <style lang="scss" scoped>
@@ -115,6 +151,25 @@ onMounted(async () => {
 	-webkit-overflow-scrolling: touch;
 	touch-action: pan-y;
 	overscroll-behavior-y: contain;
+}
+
+.shell__error {
+	padding: 24px;
+	text-align: center;
+
+	p {
+		margin: 8px 0 20px;
+	}
+}
+
+.shell__offline {
+	flex: none;
+	padding: 6px 16px;
+	background: var(--c-inset);
+	color: var(--c-muted);
+	font-size: 14px;
+	font-weight: 500;
+	text-align: center;
 }
 
 .tab-bar {

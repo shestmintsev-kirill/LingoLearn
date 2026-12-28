@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app'
 import { getAnalytics, isSupported } from 'firebase/analytics'
-import { getFirestore } from 'firebase/firestore'
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore'
 
 // Initialize Firebase
 export const firebaseApp = initializeApp({
@@ -12,7 +12,10 @@ export const firebaseApp = initializeApp({
 	appId: '1:915160404778:web:6c457df086a6ff47204453',
 	measurementId: 'G-DP2H1QVF54'
 })
-export const db = getFirestore(firebaseApp)
+// Cards are kept on the device, so the app opens and works offline; changes are sent once the network is back
+export const db = initializeFirestore(firebaseApp, {
+	localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+})
 
 if (process.env.NODE_ENV === 'production') {
 	isSupported().then((supported) => {

@@ -26,7 +26,10 @@ export const setTheme = (theme) => {
 
 /** Colors the browser and status bar area to match the page */
 export const syncThemeColor = (isDark) => {
+	const color = isDark ? PAGE_COLORS.dark : PAGE_COLORS.light
+	document.documentElement.style.background = color
+	document.documentElement.style.colorScheme = isDark ? 'dark' : 'light'
 	document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
-		meta.content = isDark ? PAGE_COLORS.dark : PAGE_COLORS.light
+		meta.content = color
 	})
 }

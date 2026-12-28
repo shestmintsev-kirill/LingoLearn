@@ -102,6 +102,7 @@ const openDialog = (profile) => $q.dialog({ component: ProfileDialog, componentP
 	&__current {
 		font-size: 26px;
 		font-weight: 700;
+		line-height: 1.3; // room for descenders, the ellipsis class cuts them off
 		letter-spacing: -0.02em;
 	}
 
