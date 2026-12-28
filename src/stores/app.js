@@ -19,7 +19,7 @@ export const useAppStore = defineStore('app', () => {
 
 	// getters
 	const isPwa = computed(() => navigator.standalone || window.matchMedia('(display-mode: standalone)').matches ? true : false)
-	const isMobileDevice = computed(() => navigator.userAgentData.mobile)
+	const isMobileDevice = computed(() => navigator.userAgentData?.mobile ?? /Mobi/i.test(navigator.userAgent)) // Safari has no userAgentData
 	// getters
 
 	// actions

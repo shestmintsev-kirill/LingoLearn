@@ -4,15 +4,14 @@
 		:persistent="isDeleting"
 		@hide="onDialogHide"
 	>
-		<q-card class="q-dialog-plugin">
-			<q-form
-				class="q-pa-lg"
-				@submit="onSubmit"
-			>
-				<div class="text-h6 q-mb-md">{{ profile ? 'Edit profile' : 'New profile' }}</div>
+		<q-card class="app-dialog">
+			<q-form @submit="onSubmit">
+				<div class="app-dialog__head">
+					<h2 class="app-dialog__title">{{ profile ? 'Edit profile' : 'New profile' }}</h2>
+				</div>
 				<q-input
 					v-model="name"
-					filled
+					outlined
 					autofocus
 					maxlength="40"
 					label="Name *"
@@ -20,18 +19,19 @@
 					lazy-rules
 					:rules="[(val) => !!val?.trim() || 'Please type a name']"
 				/>
-				<div class="text-caption text-grey-7 q-mt-md">Language you learn</div>
-				<q-option-group
+				<div class="q-mt-md q-mb-sm">Language you learn</div>
+				<q-btn-toggle
 					v-model="lang"
+					class="segmented"
+					spread
+					unelevated
+					:ripple="false"
 					:options="languages"
-					color="primary"
-					inline
 				/>
-				<div class="row items-center q-mt-md">
+				<div class="row items-center q-mt-lg">
 					<q-btn
 						v-if="profile && profilesStore.profiles.length > 1"
 						flat
-						no-caps
 						color="negative"
 						label="Delete"
 						:loading="isDeleting"
@@ -40,7 +40,6 @@
 					<q-space />
 					<q-btn
 						flat
-						no-caps
 						color="primary"
 						label="Cancel"
 						:disable="isDeleting"
@@ -48,7 +47,8 @@
 					/>
 					<q-btn
 						type="submit"
-						no-caps
+						unelevated
+						class="btn-large q-px-lg"
 						color="primary"
 						:label="profile ? 'Save' : 'Create'"
 						:disable="isDeleting"
@@ -113,9 +113,9 @@ const confirmDelete = () => {
 	$q.dialog({
 		title: 'Delete profile?',
 		message: `“${profileName}” and its cards (${count}) will be deleted. This cannot be undone.`,
-		cancel: true,
+		cancel: { flat: true, label: 'Cancel' },
 		persistent: true,
-		ok: { color: 'negative', label: 'Delete' }
+		ok: { unelevated: true, color: 'negative', label: 'Delete' }
 	}).onOk(async () => {
 		isDeleting.value = true
 		try {

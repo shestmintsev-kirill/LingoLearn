@@ -1,0 +1,207 @@
+// Shared look of Quasar components
+
+.q-btn {
+	text-transform: none;
+	font-weight: 600;
+	letter-spacing: 0;
+}
+
+.q-btn.bg-primary,
+.q-btn.bg-negative {
+	color: var(--c-on-state) !important;
+}
+
+// Outline for keyboard users only
+.q-btn:focus-visible,
+[tabindex]:focus-visible {
+	outline: 3px solid var(--q-primary);
+	outline-offset: 2px;
+}
+
+// 44px round icon button
+.icon-btn {
+	width: 44px;
+	height: 44px;
+	min-height: 44px;
+	padding: 0;
+	border-radius: 50%;
+	color: var(--c-muted);
+
+	&--tinted {
+		background: var(--c-inset);
+		color: var(--c-text);
+	}
+}
+
+.surface {
+	background: var(--c-surface);
+	border-radius: var(--radius-card);
+	box-shadow: var(--shadow-card);
+}
+
+.q-card,
+.q-card--dark {
+	background: var(--c-surface);
+	color: var(--c-text);
+	border-radius: var(--radius-card);
+}
+
+.q-menu {
+	background: var(--c-surface) !important;
+	color: var(--c-text);
+	border-radius: 18px;
+	box-shadow: var(--shadow-card), 0 0 0 1px var(--c-line);
+}
+
+.q-menu .q-item {
+	min-height: 48px;
+}
+
+.menu-icon {
+	min-width: 0;
+	padding-right: 12px;
+}
+
+.q-field--outlined .q-field__control {
+	border-radius: var(--radius-control);
+	background: var(--c-surface);
+
+	&::before {
+		border-color: var(--c-line) !important;
+	}
+}
+
+.q-field__native,
+.q-field__input {
+	color: var(--c-text) !important;
+	// iOS zooms into inputs with a smaller font
+	font-size: 16px;
+}
+
+.q-field__label,
+.q-field__bottom {
+	color: var(--c-muted);
+}
+
+.q-field--error .q-field__label,
+.q-field--error .q-field__bottom {
+	color: var(--q-negative);
+}
+
+// Segmented control: <q-btn-toggle class="segmented" spread unelevated>
+.segmented.q-btn-group {
+	padding: 4px;
+	background: var(--c-inset);
+	border-radius: 16px;
+
+	> .q-btn-item {
+		min-height: 40px;
+		padding: 4px 6px;
+		border-radius: 12px !important;
+		color: var(--c-muted);
+		font-size: 14px;
+
+		&[aria-pressed='true'] {
+			background: var(--c-surface);
+			color: var(--c-text);
+			box-shadow: 0 1px 3px rgba(10, 60, 70, 0.16);
+		}
+	}
+}
+
+// Dialogs
+.q-dialog__backdrop {
+	background: rgba(6, 28, 33, 0.55);
+}
+
+.app-dialog {
+	width: 100%;
+	max-width: 480px !important;
+	padding: 20px;
+
+	&__head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin: -4px -8px 16px 0;
+	}
+
+	&__title {
+		margin: 0;
+		font-size: 22px;
+		font-weight: 700;
+		line-height: 1.25;
+		letter-spacing: -0.01em;
+	}
+}
+
+.q-dialog-plugin {
+	padding: 8px;
+
+	.q-dialog__title {
+		font-weight: 700;
+	}
+
+	.q-card__actions .q-btn {
+		min-height: 44px;
+		padding: 4px 18px;
+	}
+}
+
+.app-sheet {
+	width: 100%;
+	max-width: 560px !important;
+	padding: 10px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+	border-radius: 28px 28px 0 0 !important;
+
+	&::before {
+		content: '';
+		display: block;
+		width: 40px;
+		height: 4px;
+		margin: 0 auto 14px;
+		border-radius: 2px;
+		background: var(--c-line);
+	}
+}
+
+.btn-large {
+	min-height: 52px;
+	border-radius: 16px;
+	font-size: 17px;
+}
+
+// Notifications
+.app-toast {
+	min-height: 48px;
+	margin-top: calc(8px + env(safe-area-inset-top, 0px));
+	padding: 4px 8px 4px 16px;
+	border-radius: 16px;
+	font-size: 15px;
+	font-weight: 500;
+}
+
+.app-toast .q-btn {
+	color: inherit !important;
+}
+
+.app-toast--success {
+	background: var(--c-learned);
+	color: var(--c-on-state);
+}
+
+.app-toast--error {
+	background: var(--q-negative);
+	color: var(--c-on-state);
+}
+
+.app-toast--warning {
+	background: var(--c-learn);
+	color: var(--c-on-state);
+}
+
+.app-offline {
+	background: var(--c-surface);
+	color: var(--c-text);
+	border-radius: var(--radius-card);
+}

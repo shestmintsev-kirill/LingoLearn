@@ -1,0 +1,277 @@
+<template>
+	<section class="hero">
+		<div class="hero__top">
+			<div class="hero__text">
+				<template v-if="dueCount">
+					<div class="hero__count">{{ dueCount }}</div>
+					<div class="hero__label">{{ dueCount === 1 ? 'card' : 'cards' }} to learn</div>
+				</template>
+				<template v-else>
+					<div class="hero__headline">{{ hasCards ? 'All caught up' : 'No cards yet' }}</div>
+					<div class="hero__label">{{ emptyHint }}</div>
+				</template>
+			</div>
+			<div
+				class="hero__deck"
+				aria-hidden="true"
+			>
+				<span />
+				<span />
+				<span>{{ langCode }}</span>
+			</div>
+		</div>
+
+		<template v-if="dueCount">
+			<div class="hero__options">
+				<button
+					type="button"
+					class="hero__option"
+					@click="sizeSheetRef.open()"
+				>
+					<span class="hero__option-name">Session</span>
+					<span class="hero__option-value">
+						{{ sizeLabel }}
+						<q-icon
+							:name="iconExpandMore"
+							size="20px"
+						/>
+					</span>
+				</button>
+				<button
+					type="button"
+					class="hero__option"
+					role="switch"
+					:aria-checked="speakStore.withShuffle"
+					@click="speakStore.withShuffle = !speakStore.withShuffle"
+				>
+					<span class="hero__option-name">Shuffle sides</span>
+					<span class="hero__option-value">
+						{{ speakStore.withShuffle ? 'On' : 'Off' }}
+						<q-icon
+							:name="iconShuffle"
+							size="20px"
+							:class="{ 'hero__option-off': !speakStore.withShuffle }"
+						/>
+					</span>
+				</button>
+			</div>
+			<q-btn
+				unelevated
+				class="hero__start btn-large"
+				:label="session ? continueLabel : 'Start'"
+				@click="session ? emit('continue') : emit('start')"
+			/>
+			<q-btn
+				v-if="session"
+				flat
+				class="hero__secondary"
+				:label="`New session: ${sizeLabel.toLowerCase()}`"
+				@click="emit('start')"
+			/>
+		</template>
+		<div
+			v-else
+			class="hero__empty-actions"
+		>
+			<q-btn
+				unelevated
+				class="hero__start btn-large"
+				label="Add card"
+				@click="cardsStore.showAddingCardDialog()"
+			/>
+			<q-btn
+				flat
+				class="hero__import btn-large"
+				label="Import"
+				@click="cardsStore.showBulkImportDialog()"
+			/>
+		</div>
+
+		<SessionSizeSheet
+			ref="sizeSheetRef"
+			:model-value="modelValue"
+			:due-count="dueCount"
+			@update:model-value="(value) => emit('update:modelValue', value)"
+		/>
+	</section>
+</template>
+
+<script setup>
+import { computed, ref } from 'vue'
+import { useCardsStore } from '@/stores/cards'
+import { useProfilesStore } from '@/stores/profiles'
+import { useSpeakStore } from '@/stores/speak'
+import { formatTimeLeft, getTimeUntilDue } from '@/helpers/cardIntervals'
+import { iconExpandMore, iconShuffle } from '@/common/icons'
+import SessionSizeSheet from '@/components/SessionSizeSheet/SessionSizeSheet.vue'
+
+const props = defineProps({
+	modelValue: { type: [Number, String], required: true },
+	/** Progress of the unfinished session: { done, total }, or null */
+	session: { type: [Object, null], default: null }
+})
+const emit = defineEmits(['update:modelValue', 'start', 'continue'])
+
+const cardsStore = useCardsStore()
+const profilesStore = useProfilesStore()
+const speakStore = useSpeakStore()
+
+const sizeSheetRef = ref(null)
+
+const dueCount = computed(() => cardsStore.getToLearnCards.length)
+const hasCards = computed(() => cardsStore.getCards.length > 0)
+const langCode = computed(() => profilesStore.activeProfile?.lang.toUpperCase())
+const sizeLabel = computed(() => {
+	if (props.modelValue === 'all') return 'All cards'
+	return props.modelValue === 1 ? '1 card' : `${props.modelValue} cards`
+})
+
+const continueLabel = computed(() => {
+	const { done, total } = props.session
+	return total ? `Continue: ${done} of ${total} done` : 'Continue'
+})
+
+const emptyHint = computed(() => {
+	if (!hasCards.value) return 'Add a word you want to remember'
+	const nearest = Math.min(...cardsStore.getCards.map((card) => getTimeUntilDue(card)))
+	return `Next card in ${formatTimeLeft(nearest)}`
+})
+</script>
+
+<style lang="scss" scoped>
+.hero {
+	padding: 24px 20px 20px;
+	border-radius: 28px;
+	background: var(--c-hero);
+	color: var(--c-hero-text);
+
+	&__top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		min-height: 112px;
+	}
+
+	&__text {
+		min-width: 0;
+	}
+
+	&__count {
+		font-size: 72px;
+		font-weight: 700;
+		line-height: 1;
+		letter-spacing: -0.04em;
+	}
+
+	&__headline {
+		font-size: 28px;
+		font-weight: 700;
+		line-height: 1.15;
+		letter-spacing: -0.02em;
+	}
+
+	&__label {
+		margin-top: 6px;
+		color: var(--c-hero-muted);
+	}
+
+	// A fanned deck with the language of the profile on the top card
+	&__deck {
+		position: relative;
+		flex: none;
+		width: 104px;
+		height: 108px;
+		margin-right: 8px;
+
+		span {
+			position: absolute;
+			inset: 6px 14px;
+			display: grid;
+			place-items: center;
+			border-radius: 16px;
+			background: var(--c-hero-soft);
+			transform-origin: 50% 110%;
+		}
+
+		span:nth-child(1) {
+			transform: rotate(-16deg);
+		}
+
+		span:nth-child(2) {
+			background: #ffffff;
+			transform: rotate(-3deg);
+		}
+
+		span:nth-child(3) {
+			background: var(--c-sun);
+			color: var(--c-sun-ink);
+			font-size: 26px;
+			font-weight: 700;
+			transform: rotate(10deg);
+		}
+	}
+
+	&__options {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 8px;
+		margin: 20px 0 12px;
+	}
+
+	&__option {
+		padding: 10px 14px;
+		border: 0;
+		border-radius: 16px;
+		background: var(--c-hero-soft);
+		color: inherit;
+		text-align: left;
+		cursor: pointer;
+
+		&:focus-visible {
+			outline: 3px solid var(--c-sun);
+		}
+	}
+
+	&__option-name {
+		display: block;
+		color: var(--c-hero-muted);
+		font-size: 13px;
+	}
+
+	&__option-value {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		font-weight: 600;
+	}
+
+	&__option-off {
+		opacity: 0.45;
+	}
+
+	&__start {
+		width: 100%;
+		background: var(--c-sun);
+		color: var(--c-sun-ink);
+	}
+
+	&__secondary {
+		width: 100%;
+		min-height: 44px;
+		margin-top: 6px;
+		color: var(--c-hero-text);
+	}
+
+	&__empty-actions {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 8px;
+		margin-top: 20px;
+	}
+
+	&__import {
+		background: var(--c-hero-soft);
+	}
+}
+</style>

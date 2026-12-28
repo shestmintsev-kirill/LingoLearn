@@ -4,31 +4,25 @@
 		persistent
 		@hide="onDialogHide"
 	>
-		<q-card class="q-dialog-plugin bulk-import-dialog">
-			<div class="flex justify-end bg-grey-4">
+		<q-card class="app-dialog">
+			<div class="app-dialog__head">
+				<h2 class="app-dialog__title">Import cards</h2>
 				<q-btn
-					dense
-					rounded
-					unelevated
-					@click="onDialogHide"
-				>
-					<q-icon
-						name="close"
-						size="sm"
-					/>
-				</q-btn>
+					flat
+					class="icon-btn"
+					:icon="iconClose"
+					aria-label="Close"
+					@click="onDialogCancel"
+				/>
 			</div>
 
-			<div class="q-px-lg q-pb-md q-pt-md">
-				<div class="text-h6 q-mb-sm">Bulk import</div>
-				<div class="text-caption text-grey-7 q-mb-md">
-					Paste JSON with word, translate and optional example fields.
-				</div>
+			<div>
+				<p class="app-muted q-mb-md">Paste JSON with word, translate and optional example fields.</p>
 
 				<q-input
 					v-model="jsonInput"
 					type="textarea"
-					filled
+					outlined
 					autogrow
 					label="JSON"
 					:rows="6"
@@ -41,7 +35,7 @@
 						flat
 						dense
 						color="primary"
-						icon="content_copy"
+						:icon="iconCopy"
 						label="Copy example"
 						@click="copyExample"
 					/>
@@ -49,7 +43,7 @@
 
 				<q-banner
 					v-if="parseError"
-					class="bg-red-1 text-red-9 q-mb-md"
+					class="import-error q-mb-md"
 					rounded
 					dense
 				>
@@ -58,7 +52,7 @@
 
 				<template v-if="items.length">
 					<div class="row items-center justify-between q-mb-sm">
-						<div class="text-subtitle2">Preview ({{ items.length }})</div>
+						<div class="text-weight-bold">Preview ({{ items.length }})</div>
 						<q-btn
 							flat
 							dense
@@ -71,7 +65,7 @@
 
 					<q-list
 						bordered
-						class="rounded-borders preview-list q-mb-md"
+						class="preview-list q-mb-md"
 					>
 						<q-item
 							:key="index"
@@ -90,13 +84,12 @@
 								<q-item-label :class="{ 'text-negative': !item.isValid }">
 									{{ item.word || 'Missing word' }}
 								</q-item-label>
-								<q-item-label caption>
+								<q-item-label class="app-muted">
 									{{ item.translate || 'Missing translate' }}
 								</q-item-label>
 								<q-item-label
 									v-if="item.example"
 									caption
-									class="text-grey-7"
 								>
 									{{ item.example }}
 								</q-item-label>
@@ -106,28 +99,21 @@
 								v-if="item.isDuplicate"
 								side
 							>
-								<q-badge color="orange">Already exists</q-badge>
+								<span class="import-duplicate">Already exists</span>
 							</q-item-section>
 						</q-item>
 					</q-list>
 				</template>
 
-				<div class="row justify-end q-gutter-sm">
-					<q-btn
-						flat
-						label="Cancel"
-						color="primary"
-						@click="onDialogHide"
-					/>
-					<q-btn
-						color="primary"
-						icon="upload"
-						:label="uploadLabel"
-						:loading="isUploading"
-						:disable="selectedCount === 0 || !!parseError"
-						@click="onUpload"
-					/>
-				</div>
+				<q-btn
+					unelevated
+					color="primary"
+					class="full-width btn-large"
+					:label="uploadLabel"
+					:loading="isUploading"
+					:disable="selectedCount === 0 || !!parseError"
+					@click="onUpload"
+				/>
 			</div>
 		</q-card>
 	</q-dialog>
@@ -139,12 +125,13 @@ import { computed, ref } from 'vue'
 import { useClipboard } from '@vueuse/core'
 import { useCardsStore } from '@/stores/cards'
 import { BULK_IMPORT_JSON_EXAMPLE, parseBulkWordsJson } from '@/helpers/bulkImport'
+import { iconClose, iconCopy } from '@/common/icons'
 import $snackBar from '@/services/snackBar'
 
 defineEmits([...useDialogPluginComponent.emits])
 
 const cardsStore = useCardsStore()
-const { dialogRef, onDialogHide } = useDialogPluginComponent()
+const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } = useDialogPluginComponent()
 const { copy } = useClipboard()
 
 const jsonInput = ref('')
@@ -153,7 +140,7 @@ const parseError = ref(null)
 const isUploading = ref(false)
 
 const selectedCount = computed(() => items.value.filter((item) => item.selected && item.isValid).length)
-const uploadLabel = computed(() => `Upload (${selectedCount.value})`)
+const uploadLabel = computed(() => (selectedCount.value ? `Import ${selectedCount.value} ${selectedCount.value === 1 ? 'card' : 'cards'}` : 'Import'))
 const hasUnselectedNewItems = computed(() =>
 	items.value.some((item) => item.isValid && !item.isDuplicate && !item.selected)
 )
@@ -185,7 +172,7 @@ const onUpload = async () => {
 	isUploading.value = true
 	try {
 		await cardsStore.bulkAddWords(wordsToUpload)
-		onDialogHide()
+		onDialogOK()
 	} finally {
 		isUploading.value = false
 	}
@@ -193,17 +180,27 @@ const onUpload = async () => {
 </script>
 
 <style lang="scss" scoped>
-.bulk-import-dialog {
-	width: min(560px, 95vw);
-	max-width: 95vw;
-}
-
 .preview-list {
 	max-height: 280px;
 	overflow: auto;
+	border-color: var(--c-line);
+	border-radius: 16px;
+	overflow-wrap: anywhere;
+	touch-action: pan-y;
 }
 
+.import-error,
 .invalid-item {
-	background-color: #ffebee;
+	background: var(--c-learn-soft);
+}
+
+.import-error {
+	color: var(--c-learn);
+}
+
+.import-duplicate {
+	color: var(--c-learn);
+	font-size: 13px;
+	font-weight: 600;
 }
 </style>

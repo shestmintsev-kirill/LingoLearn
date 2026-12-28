@@ -1,75 +1,77 @@
 <template>
-	<q-page
-		v-show="!loading"
-		padding
-		class="layout-page"
-	>
-		<div class="app-page-container">
-			<transition :name="tabsStore.currentAnimationName">
-				<component
-					:is="currentComponent"
-					v-if="!loading"
-				/>
-			</transition>
-		</div>
-	</q-page>
-	<q-page-sticky
-		expand
-		position="bottom"
-	>
-		<div class="full-width">
-			<q-tabs
-				:model-value="tabsStore.tab"
-				dense
-				class="bg-grey-1 text-grey-7 shadow-2 top-index"
-				align="justify"
-				indicator-color="transparent"
-				active-color="black"
-				@update:model-value="(tab) => tabsStore.setTab(tab)"
+	<div class="shell">
+		<main
+			ref="scrollRef"
+			class="shell__scroll"
+		>
+			<div
+				v-if="loading"
+				class="app-spinner-page"
 			>
-				<q-tab
-					:disable="!cardsStore.getToLearnCards.length"
-					class="q-pa-md"
-					name="Cards"
-					icon="school"
-				>
-					<q-badge
-						v-if="learnTabBadge"
-						class="q-mb-lg"
-						color="green"
-						floating
-						rounded
+				<q-spinner
+					color="primary"
+					size="3em"
+				/>
+			</div>
+			<transition
+				v-else
+				:name="tabsStore.currentAnimationName"
+				mode="out-in"
+			>
+				<component :is="views[tabsStore.tab]" />
+			</transition>
+		</main>
+		<nav
+			v-if="!loading && tabsStore.tab !== 'Cards'"
+			class="tab-bar"
+			aria-label="Main"
+		>
+			<button
+				:key="item.name"
+				v-for="item in navigation"
+				type="button"
+				class="tab-bar__item"
+				:class="{ 'tab-bar__item--active': tabsStore.tab === item.name }"
+				:aria-current="tabsStore.tab === item.name ? 'page' : undefined"
+				@click="tabsStore.setTab(item.name)"
+			>
+				<span class="tab-bar__icon">
+					<q-icon
+						:name="item.icon"
+						size="24px"
+					/>
+					<span
+						v-if="item.name === 'Home' && dueCount"
+						class="tab-bar__badge"
 					>
-						{{ learnTabBadge }}
-					</q-badge>
-				</q-tab>
-				<q-tab
-					class="q-pa-md"
-					name="Home"
-					icon="home"
-				/>
-				<q-tab
-					class="q-pa-md"
-					name="Settings"
-					icon="settings"
-				/>
-			</q-tabs>
-		</div>
-	</q-page-sticky>
+						{{ dueCount > 99 ? '99+' : dueCount }}
+					</span>
+				</span>
+				{{ item.label }}
+			</button>
+		</nav>
+	</div>
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useSpeakStore } from '@/stores/speak'
 import { useTabsStore } from '@/stores/tabs'
 import { useCardsStore } from '@/stores/cards'
-import { useQuasar } from 'quasar'
 import { useAuthStore } from '@/stores/auth'
 import { useProfilesStore } from '@/stores/profiles'
-import helpers from '@/helpers'
-import { getLearnTabBadgeCount } from '@/helpers/learnQueue'
+import { iconCards, iconLearn, iconSettings } from '@/common/icons'
+import Home from '@/views/Home/Home.vue'
+import Library from '@/views/Library/Library.vue'
+import Settings from '@/views/Settings/Settings.vue'
+import Cards from '@/views/Cards/Cards.vue'
 
-const $q = useQuasar()
+const views = { Home, Library, Settings, Cards }
+const navigation = [
+	{ name: 'Home', label: 'Learn', icon: iconLearn },
+	{ name: 'Library', label: 'Cards', icon: iconCards },
+	{ name: 'Settings', label: 'Settings', icon: iconSettings }
+]
 
 const speakStore = useSpeakStore()
 const tabsStore = useTabsStore()
@@ -78,57 +80,104 @@ const authStore = useAuthStore()
 const profilesStore = useProfilesStore()
 
 const loading = ref(true)
-const sessionStorageTick = ref(0)
+const scrollRef = ref(null)
 
-const learnTabBadge = computed(() => {
-	sessionStorageTick.value
-	const stored = helpers.userLSStorageCards('get')
-	return getLearnTabBadgeCount({
-		toLearn: cardsStore.getToLearnCards,
-		stored,
-		shuffleArray: helpers.shuffleArray
-	})
-})
-
-watch(
-	() => cardsStore.getToLearnCards,
-	() => {
-		sessionStorageTick.value += 1
-	},
-	{ deep: true }
-)
+const dueCount = computed(() => cardsStore.getToLearnCards.length)
 
 watch(
 	() => tabsStore.tab,
-	() => {
-		sessionStorageTick.value += 1
-	}
+	() => scrollRef.value?.scrollTo(0, 0)
 )
 
-const currentComponent = computed(() => {
-	const componentName = tabsStore.tab
-	return defineAsyncComponent(() => import(`@/views/${componentName}/${componentName}`))
-})
-
-onMounted(() => {
-	initialAppHandler()
-})
-
-const initialAppHandler = async () => {
-	$q.loading.show()
+onMounted(async () => {
 	await authStore.createUserCollection()
 	await profilesStore.loadProfiles()
 	speakStore.setSpeechSynthesis()
-	$q.loading.hide()
 	loading.value = false
-}
+})
 </script>
 
 <style lang="scss" scoped>
-.layout-page {
-	box-sizing: border-box;
-	/* Do not force full viewport height — avoids empty scroll on short pages */
-	min-height: auto !important;
-	padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+.shell {
+	display: flex;
+	flex-direction: column;
+	height: 100dvh;
+	height: 100svh;
+	padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* Scroll lives here (body has overflow:hidden + touch-action:none for PWA) */
+.shell__scroll {
+	flex: 1 1 0;
+	min-height: 0;
+	overflow-x: hidden;
+	overflow-y: auto;
+	-webkit-overflow-scrolling: touch;
+	touch-action: pan-y;
+	overscroll-behavior-y: contain;
+}
+
+.tab-bar {
+	flex: none;
+	display: flex;
+	justify-content: center;
+	padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px));
+	background: var(--c-surface);
+	border-top: 1px solid var(--c-line);
+
+	&__item {
+		flex: 1;
+		max-width: 160px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 2px;
+		padding: 2px 0;
+		border: 0;
+		border-radius: 14px;
+		background: none;
+		color: var(--c-muted);
+		font-size: 12px;
+		font-weight: 600;
+		cursor: pointer;
+
+		&:focus-visible {
+			outline: 3px solid var(--q-primary);
+		}
+	}
+
+	&__icon {
+		position: relative;
+		display: grid;
+		place-items: center;
+		width: 60px;
+		height: 32px;
+		border-radius: 16px;
+		transition: background-color 0.18s ease-out;
+	}
+
+	&__item--active {
+		color: var(--c-text);
+
+		.tab-bar__icon {
+			background: var(--c-inset);
+			color: var(--q-primary);
+		}
+	}
+
+	&__badge {
+		position: absolute;
+		top: -2px;
+		left: 34px;
+		min-width: 20px;
+		padding: 0 5px;
+		border-radius: 10px;
+		background: var(--c-learn);
+		color: var(--c-on-state);
+		font-size: 11px;
+		font-weight: 700;
+		line-height: 18px;
+		text-align: center;
+	}
 }
 </style>

@@ -1,92 +1,152 @@
 <template>
-	<div
-		ref="pageRef"
-		class="cards-page column q-pa-md"
-	>
-		<div
-			v-if="sessionCardIds.length && sessionProgress.total"
-			ref="headerRef"
-			class="cards-page__header session-progress q-mb-sm"
-		>
-			<div class="row items-center justify-between q-mb-xs">
-				<span class="text-caption text-grey-8 text-weight-medium">Session</span>
-				<span class="text-caption text-grey-8">{{ sessionProgress.label }}</span>
-			</div>
-			<q-linear-progress
-				:value="sessionProgressValue"
-				color="secondary"
-				track-color="grey-4"
-				rounded
-				size="8px"
+	<div class="study">
+		<header class="study__header">
+			<q-btn
+				flat
+				class="icon-btn"
+				:icon="iconClose"
+				aria-label="Close session"
+				@click="tabsStore.setTab('Home')"
 			/>
-		</div>
-		<div
-			ref="deckRef"
-			class="cards-page__deck relative-position"
-			:style="deckStyle"
-		>
-			<div
-				v-if="!sessionCardIds.length"
-				class="absolute-top-right z-top"
-			>
-				<q-badge
+			<template v-if="sessionProgress.total && !finishedSession">
+				<q-linear-progress
+					:value="sessionProgressValue"
 					rounded
+					size="12px"
+					class="study__progress"
+				/>
+				<span class="study__counter">{{ sessionProgress.label }}</span>
+			</template>
+		</header>
+
+		<section
+			v-if="finishedSession"
+			class="study__result"
+		>
+			<div class="study__result-mark"><q-icon :name="iconCheck" /></div>
+			<h1 class="app-title">Session complete</h1>
+			<p class="app-muted">
+				{{ finishedSession.total }} {{ finishedSession.total === 1 ? 'card' : 'cards' }} done.
+				{{ dueCount ? `${dueCount} still to learn.` : 'Nothing left to learn for now.' }}
+			</p>
+			<div class="study__result-actions">
+				<q-btn
+					v-if="dueCount"
+					unelevated
 					color="primary"
-					:label="cardsStore.getToLearnCards?.length"
-					class="q-ma-sm"
+					class="btn-large"
+					label="Learn more"
+					@click="startNextSession"
+				/>
+				<q-btn
+					:flat="!!dueCount"
+					unelevated
+					color="primary"
+					class="btn-large"
+					label="Done"
+					@click="tabsStore.setTab('Home')"
 				/>
 			</div>
-			<q-list
-				class="shadow-5 border study-card-list"
+		</section>
+
+		<section
+			v-else-if="isEmptyCards"
+			class="study__result"
+		>
+			<h1 class="app-title">Nothing to learn now</h1>
+			<div class="study__result-actions">
+				<q-btn
+					unelevated
+					color="primary"
+					class="btn-large"
+					label="Back to start"
+					@click="tabsStore.setTab('Home')"
+				/>
+			</div>
+		</section>
+
+		<template v-else>
+			<div
+				class="study__deck"
+				:style="{ '--deck-lift': isAnswering ? 1 : 0 }"
 			>
-				<q-slide-item
-					class="study-slide-item"
-					right-color="red"
-					@left="completeCard"
-					@right="refreshCard"
+				<div
+					:key="layer"
+					v-for="layer in Math.min(learnCards.length - 1, 2)"
+					class="study__layer"
+					:class="`study__layer--${layer}`"
+				/>
+				<div
+					v-touch-pan.horizontal.prevent.mouse="panHandler"
+					class="study__card"
+					:class="{ 'study__card--dragging': isDragging }"
+					:style="{ transform: `translateX(${dragX}px) rotate(${dragX * 0.03}deg)` }"
 				>
-					<template
-						v-slot:left
-						v-if="isSecondShowing && !isEmptyCards"
+					<Card
+						ref="cardRef"
+						:card="getCurrentCard"
+						:cardIsExistInSecondStep="cardIsExistInSecondStep"
+						:isSecondShowing="isSecondShowing"
+						@clickHandler="cardClickHandler"
+					/>
+					<div
+						class="study__verdict study__verdict--done"
+						:style="{ opacity: getVerdictOpacity(1) }"
 					>
-						<q-icon name="done" />
-						Complete
-					</template>
-					<template
-						v-slot:right
-						v-if="isSecondShowing && !isEmptyCards"
-					>
-						Retry
-						<q-icon name="undo" />
-					</template>
-					<div class="study-card-slot">
-						<transition
-							appear
-							enter-active-class="animated fadeIn"
-							leave-active-class="animated fadeOut"
-						>
-							<Card
-								:card="getCurrentCard"
-								:cardIsExistInSecondStep="cardIsExistInSecondStep"
-								:isSecondShowing="isSecondShowing"
-								@clickHandler="cardClickHandler"
-							/>
-						</transition>
+						Got it
 					</div>
-				</q-slide-item>
-			</q-list>
-		</div>
-		<CardBtns
-			class="cards-page__actions"
-			:card="getCurrentCard"
-			@editAction="cardEditHandler"
-			@deleteAction="cardDeleteHandler"
-		/>
+					<div
+						class="study__verdict study__verdict--again"
+						:style="{ opacity: getVerdictOpacity(-1) }"
+					>
+						Again
+					</div>
+				</div>
+			</div>
+
+			<CardBtns
+				:card="getCurrentCard"
+				:disable="isAnswering"
+				@editAction="cardEditHandler"
+				@deleteAction="cardDeleteHandler"
+			/>
+
+			<div class="study__answers">
+				<q-btn
+					v-if="!isSecondShowing"
+					unelevated
+					color="primary"
+					class="study__answer btn-large"
+					label="Show answer"
+					@click="cardRef.flip()"
+				/>
+				<template v-else>
+					<q-btn
+						unelevated
+						class="study__answer study__answer--again btn-large"
+						:icon="iconRetry"
+						label="Again"
+						:disable="isAnswering"
+						@click="answer(-1)"
+					/>
+					<q-btn
+						unelevated
+						class="study__answer study__answer--done btn-large"
+						:icon="iconCheck"
+						label="Got it"
+						:disable="isAnswering"
+						@click="answer(1)"
+					/>
+				</template>
+			</div>
+		</template>
 	</div>
 </template>
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { until } from '@vueuse/core'
+import { useAuthStore } from '@/stores/auth'
 import { useSpeakStore } from '@/stores/speak'
 import { useTabsStore } from '@/stores/tabs'
 import { useCardsStore } from '@/stores/cards'
@@ -95,8 +155,13 @@ import CardBtns from './CardBtns/CardBtns.vue'
 import helpers from '@/helpers'
 import snackBar from '@/services/snackBar'
 import { buildLearnCards } from '@/helpers/learnQueue'
-import { getSessionProgress, pickSessionCardIds } from '@/helpers/studySession'
+import { getSessionProgress, getStudySessionSizePreference, pickSessionCardIds } from '@/helpers/studySession'
+import { iconCheck, iconClose, iconRetry } from '@/common/icons'
 
+const SWIPE_THRESHOLD_PX = 90
+const FLY_OUT_MS = 220
+
+const authStore = useAuthStore()
 const speakStore = useSpeakStore()
 const tabsStore = useTabsStore()
 const cardsStore = useCardsStore()
@@ -107,108 +172,14 @@ const secondStepCardsIds = ref([])
 const sessionCardIds = ref([])
 const translateShowByCardId = ref({})
 const currentIsTranslateShow = ref(false)
-const pageRef = ref(null)
-const headerRef = ref(null)
-const deckRef = ref(null)
-const deckHeightPx = ref(0)
+const cardRef = ref(null)
+/** Shown instead of the cards once the session is over: { total } */
+const finishedSession = ref(null)
+const dragX = ref(0)
+const isDragging = ref(false)
+const isAnswering = ref(false)
 
-const TAB_BAR_CLEARANCE_PX = 88
-/** Shell scrollHeight vs viewport — not captured when layoutPadTop === pageTop */
-const SHELL_SCROLL_SLACK_PX = 8
-
-const deckStyle = computed(() => (deckHeightPx.value > 0 ? { height: `${deckHeightPx.value}px` } : undefined))
-
-let deckMeasureRaf = null
-let layoutDeferCount = 0
-let pageResizeObserver = null
-const LAYOUT_DEFER_MAX = 120
-
-const settleShellScrollOverflow = () => {
-	requestAnimationFrame(() => {
-		requestAnimationFrame(() => {
-			const shellAfter = document.querySelector('.app-shell--tabs')
-			if (!shellAfter) return
-			const overflowAfter = shellAfter.scrollHeight - shellAfter.clientHeight
-			if (overflowAfter > 1 && deckHeightPx.value - overflowAfter >= 260) {
-				deckHeightPx.value -= Math.ceil(overflowAfter)
-			}
-		})
-	})
-}
-
-const applyDeckHeight = () => {
-	deckMeasureRaf = null
-	const pageEl = pageRef.value
-	const deckEl = deckRef.value
-	if (!pageEl || !deckEl) return
-
-	const pageRect = pageEl.getBoundingClientRect()
-	const actionsEl = pageEl.querySelector('.cards-page__actions')
-	const actionsHeight = actionsEl?.getBoundingClientRect().height ?? 0
-	const safeBottom = Number.parseFloat(
-		getComputedStyle(document.documentElement).getPropertyValue('env(safe-area-inset-bottom)') || '0'
-	)
-
-	const deckTopProbe = deckEl.getBoundingClientRect().top
-	const layoutPage = pageEl.closest('.layout-page')
-	const layoutPageVisible = !layoutPage || getComputedStyle(layoutPage).display !== 'none'
-	const layoutReady = layoutPageVisible && actionsHeight > 0 && deckTopProbe > 0 && pageRect.height > 0
-	if (!layoutReady) {
-		layoutDeferCount += 1
-		if (layoutDeferCount < LAYOUT_DEFER_MAX) {
-			scheduleMeasureDeckHeight()
-		}
-		return
-	}
-	layoutDeferCount = 0
-
-	const deckTop = deckEl.getBoundingClientRect().top
-	const pageStyle = getComputedStyle(pageEl)
-	const pagePadBottom = Number.parseFloat(pageStyle.paddingBottom) || 0
-	const layoutPadBottom = layoutPage
-		? Number.parseFloat(getComputedStyle(layoutPage).paddingBottom) || TAB_BAR_CLEARANCE_PX
-		: TAB_BAR_CLEARANCE_PX
-	const layoutPadTop = layoutPage ? Number.parseFloat(getComputedStyle(layoutPage).paddingTop) || 0 : 0
-	const scrollSlack = Math.max(
-		SHELL_SCROLL_SLACK_PX,
-		Math.max(0, Math.ceil(layoutPadTop - pageRect.top))
-	)
-	const available =
-		window.innerHeight -
-		deckTop -
-		actionsHeight -
-		pagePadBottom -
-		layoutPadBottom -
-		safeBottom -
-		scrollSlack
-	const next = Math.max(260, Math.floor(available))
-	const prev = deckHeightPx.value
-	const applied = Math.abs(next - prev) > 1
-
-	if (!applied) {
-		if (deckHeightPx.value <= 0 && next > 0) deckHeightPx.value = next
-		return
-	}
-	// Do not grow deck by scroll slack after post-settle trim
-	if (prev > 0 && next > prev && next - prev <= SHELL_SCROLL_SLACK_PX + 1) return
-	deckHeightPx.value = next
-	settleShellScrollOverflow()
-}
-
-const attachPageResizeObserver = () => {
-	const el = pageRef.value
-	if (!el || pageResizeObserver) return
-	pageResizeObserver = new ResizeObserver((entries) => {
-		const { width, height } = entries[0]?.contentRect ?? {}
-		if (width > 0 && height > 0) scheduleMeasureDeckHeight()
-	})
-	pageResizeObserver.observe(el)
-}
-
-const scheduleMeasureDeckHeight = () => {
-	if (deckMeasureRaf !== null) return
-	deckMeasureRaf = requestAnimationFrame(applyDeckHeight)
-}
+const dueCount = computed(() => cardsStore.getToLearnCards.length)
 
 const learnCards = computed(() =>
 	buildLearnCards({
@@ -225,7 +196,8 @@ const sessionProgress = computed(() => getSessionProgress(sessionCardIds.value, 
 const sessionProgressValue = computed(() => {
 	const { total, done } = sessionProgress.value
 	if (!total) return 0
-	return done / total
+	// A card is done after two correct answers, so the first one counts as a half
+	return (done + (secondStepCardsIds.value.length / 2)) / total
 })
 
 const syncCurrentCardPresentation = (card) => {
@@ -256,21 +228,13 @@ const getCurrentCard = computed(() => {
 })
 
 watch(learnCards, (nv) => {
+	if (finishedSession.value) return
 	if (!nv.length) {
 		// Firestore snapshot not ready yet — avoid false "session complete" on reload
 		if (!cardsStore.getCards.length) return
 
-		const sessionTotal = sessionCardIds.value.length
-		const dueLeft = cardsStore.getToLearnCards?.length ?? 0
-		if (sessionTotal) {
-			const message =
-				dueLeft > 0
-					? `Session complete: ${sessionTotal} cards. Still to learn: ${dueLeft}`
-					: `Session complete: ${sessionTotal} cards.`
-			snackBar.success(message)
-		}
+		if (sessionCardIds.value.length) finishedSession.value = { total: sessionCardIds.value.length }
 		helpers.userLSStorageCards('delete')
-		tabsStore.setTab('Home')
 	} else {
 		helpers.userLSStorageCards('set', {
 			refreshCardsIds: refreshCardsIds.value,
@@ -288,46 +252,90 @@ watch(
 	}
 )
 
-watch(sessionProgressValue, () => nextTick(() => scheduleMeasureDeckHeight()))
+const startSession = (limit) => {
+	sessionCardIds.value = pickSessionCardIds(cardsStore.getToLearnCards, limit, helpers.shuffleArray)
+	helpers.userLSStorageCards('set', {
+		refreshCardsIds: [],
+		secondStepCardsIds: [],
+		sessionCardIds: sessionCardIds.value
+	})
+}
+
+const getSavedSessionSize = () => getStudySessionSizePreference(authStore.user?.uid)
+
+const startNextSession = () => {
+	refreshCardsIds.value = []
+	secondStepCardsIds.value = []
+	isSecondShowing.value = false
+	finishedSession.value = null
+	startSession(getSavedSessionSize())
+}
 
 onMounted(() => {
-	layoutDeferCount = 0
 	const stored = helpers.userLSStorageCards('get')
 	if (stored) {
-		refreshCardsIds.value = stored.refreshCardsIds ?? []
-		secondStepCardsIds.value = stored.secondStepCardsIds ?? []
-		sessionCardIds.value = stored.sessionCardIds ?? []
-	} else if (cardsStore.getToLearnCards?.length) {
-		sessionCardIds.value = pickSessionCardIds(cardsStore.getToLearnCards, null, helpers.shuffleArray)
-		helpers.userLSStorageCards('set', {
-			refreshCardsIds: [],
-			secondStepCardsIds: [],
-			sessionCardIds: sessionCardIds.value
-		})
+		refreshCardsIds.value = stored.refreshCardsIds
+		secondStepCardsIds.value = stored.secondStepCardsIds
+		sessionCardIds.value = stored.sessionCardIds
+	} else if (dueCount.value) startSession(getSavedSessionSize())
+
+	window.addEventListener('keydown', keyHandler)
+})
+
+onBeforeUnmount(() => window.removeEventListener('keydown', keyHandler))
+
+const keyHandler = (event) => {
+	if (isEmptyCards.value || finishedSession.value || document.querySelector('.q-dialog')) return
+	if (event.key === ' ' && !event.target.closest?.('button')) {
+		event.preventDefault()
+		if (!isSecondShowing.value) cardRef.value.flip()
 	}
-	nextTick(() => {
-		attachPageResizeObserver()
-		scheduleMeasureDeckHeight()
-		if (!getCurrentCard.value.isTranslateShow) {
-			document.querySelector('.speakBtn')?.click()
-		}
+	if (event.key === 'ArrowRight') answer(1)
+	if (event.key === 'ArrowLeft') answer(-1)
+}
+
+const getVerdictOpacity = (direction) => Math.min(1, Math.max(0, (dragX.value * direction) / SWIPE_THRESHOLD_PX))
+
+const panHandler = ({ offset, isFinal }) => {
+	if (!isSecondShowing.value || isAnswering.value) return
+	isDragging.value = !isFinal
+	if (!isFinal) {
+		dragX.value = offset.x
+		return
+	}
+	if (Math.abs(offset.x) < SWIPE_THRESHOLD_PX) dragX.value = 0
+	else answer(Math.sign(offset.x))
+}
+
+/** 1 — got it, -1 — again. The next card is put in place while this one is off the screen */
+const answer = async (direction) => {
+	if (!isSecondShowing.value || isAnswering.value) return
+	isAnswering.value = true
+	dragX.value = direction * window.innerWidth * 1.2
+	await new Promise((resolve) => setTimeout(resolve, FLY_OUT_MS))
+	if (direction > 0) await completeCard()
+	else refreshCard()
+	isSecondShowing.value = false
+	// Return without a transition
+	isDragging.value = true
+	dragX.value = 0
+	await nextTick()
+	requestAnimationFrame(() => {
+		isDragging.value = false
+		isAnswering.value = false
 	})
+}
 
-	window.addEventListener('resize', onWindowResize, { passive: true })
-	window.visualViewport?.addEventListener('resize', onWindowResize, { passive: true })
-})
+const saveCard = async (id, body) => {
+	try {
+		await cardsStore.updateCard(id, body)
+	} catch (error) {
+		console.warn(error)
+		snackBar.error('Something went wrong')
+	}
+}
 
-const onWindowResize = () => scheduleMeasureDeckHeight()
-
-onBeforeUnmount(() => {
-	pageResizeObserver?.disconnect()
-	pageResizeObserver = null
-	if (deckMeasureRaf !== null) cancelAnimationFrame(deckMeasureRaf)
-	window.removeEventListener('resize', onWindowResize)
-	window.visualViewport?.removeEventListener('resize', onWindowResize)
-})
-
-const completeCard = async ({ reset }) => {
+const completeCard = async () => {
 	const completed = { ...getCurrentCard.value }
 
 	const { cardInSecondStep } = setCardToSecondStep(getCurrentCard.value)
@@ -335,10 +343,13 @@ const completeCard = async ({ reset }) => {
 
 	if (!cardInSecondStep) {
 		secondStepCardsIds.value = secondStepCardsIds.value.filter((card) => card.id !== completed.id)
-		await cardsStore.updateCard(completed.id, {
+		const saving = saveCard(completed.id, {
 			level: completed.level + 1,
 			date: new Date().toISOString()
 		})
+		// Firestore applies the change locally at once, so there is no need to wait for the server
+		const isDue = () => cardsStore.getToLearnCards.some((card) => card.id === completed.id)
+		await Promise.race([saving, until(isDue).toBe(false)])
 	}
 
 	if (!learnCards.value.length) return
@@ -346,9 +357,6 @@ const completeCard = async ({ reset }) => {
 	while (getCurrentCard.value?.id === completed.id && secondStepCardsIds.value.length > 1) {
 		secondStepCardsIds.value = helpers.shuffleArray(secondStepCardsIds.value)
 	}
-
-	reset()
-	isSecondShowing.value = false
 }
 const setCardToSecondStep = (card) => {
 	if (!cardIsExistInSecondStep(card.id)) {
@@ -357,12 +365,12 @@ const setCardToSecondStep = (card) => {
 	}
 	return { cardInSecondStep: false }
 }
-const refreshCard = async ({ reset }) => {
+const refreshCard = () => {
 	const refreshed = { ...getCurrentCard.value }
 
 	if (!cardIsExistInRefreshCards(refreshed.id)) {
 		const level = refreshed.level > 1 ? refreshed.level - 1 : 1
-		await cardsStore.updateCard(refreshed.id, { level })
+		saveCard(refreshed.id, { level })
 
 		secondStepCardsIds.value = secondStepCardsIds.value.filter((card) => card.id !== refreshed.id)
 		delete refreshed.firstWasTranslate
@@ -372,9 +380,6 @@ const refreshCard = async ({ reset }) => {
 	while (getCurrentCard.value?.id === refreshed.id && refreshCardsIds.value.length > 1) {
 		refreshCardsIds.value = helpers.shuffleArray(refreshCardsIds.value)
 	}
-
-	reset()
-	isSecondShowing.value = false
 }
 const cardClickHandler = (currentStateOfCard) => {
 	if (currentStateOfCard.value === 'translate' && !isSecondShowing.value) speakStore.speak(getCurrentCard.value?.word)
@@ -388,7 +393,7 @@ const cardEditHandler = (updCard) => {
 	}
 	secondStepCardsIds.value = secondStepCardsIds.value.map(updFn)
 	refreshCardsIds.value = refreshCardsIds.value.map(updFn)
-	snackBar.success('Card was edited')
+	snackBar.success('Card saved')
 }
 const cardDeleteHandler = (cardId) => {
 	const restSessionIds = sessionCardIds.value.filter((id) => id !== cardId)
@@ -407,58 +412,153 @@ const cardIsExistInRefreshCards = (id) => refreshCardsIds.value.map((card) => ca
 </script>
 
 <style lang="scss" scoped>
-.cards-page {
+.study {
+	display: flex;
+	flex-direction: column;
 	width: 100%;
+	max-width: 560px;
+	height: 100%;
+	min-height: 440px;
+	isolation: isolate;
 	margin: 0 auto;
-	box-sizing: border-box;
-	flex: 1 1 auto;
-	min-height: 0;
-	display: flex;
-	flex-direction: column;
-}
-
-.cards-page__actions {
-	flex: 0 0 auto;
-}
-
-.study-card-list {
-	height: 100%;
-	padding: 0;
-	margin: 0;
-	background: $grey-1;
+	padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+	// Cards fly out sideways
 	overflow: hidden;
-	border-radius: 15px;
-}
 
-.study-card-list :deep(.q-slide-item) {
-	height: 100% !important;
-	min-height: 100% !important;
-	padding: 0;
-	background: $grey-1;
-}
+	&__header {
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-height: 48px;
+		margin-left: -8px;
+	}
 
-.study-card-list :deep(.q-slide-item__content) {
-	height: 100% !important;
-	min-height: 100% !important;
-	padding: 0 !important;
-	background: $grey-1 !important;
-}
+	&__progress {
+		flex: 1;
+		color: var(--c-learned-fill);
+	}
 
-.study-card-list :deep(.q-slide-item__left),
-.study-card-list :deep(.q-slide-item__right) {
-	min-height: 100%;
-}
+	&__counter {
+		color: var(--c-muted);
+		font-size: 15px;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+	}
 
-.study-card-slot {
-	height: 100%;
-	min-height: 100%;
-	display: flex;
-	flex-direction: column;
-	background: $grey-1;
+	&__deck {
+		position: relative;
+		flex: 1;
+		min-height: 0;
+		margin: 8px 0 22px;
+	}
 
-	:deep(.study-flashcard) {
-		height: 100%;
-		min-height: 100%;
+	&__card {
+		position: absolute;
+		inset: 0;
+		transition: transform 0.22s ease-out;
+		perspective: 1200px;
+
+		&--dragging {
+			transition: none;
+		}
+	}
+
+	// Cards waiting below; they step forward while the top one is flying away
+	&__layer {
+		position: absolute;
+		inset: 0;
+		border: 1px solid var(--c-line);
+		border-radius: 28px;
+		background: var(--c-surface);
+		transition: transform 0.22s ease-out;
+	}
+
+	&__layer--1 {
+		z-index: 0;
+		transform: translateY(calc(8px * (1 - var(--deck-lift)))) scaleX(calc(0.95 + 0.05 * var(--deck-lift)));
+	}
+
+	&__layer--2 {
+		z-index: -1;
+		transform: translateY(calc(16px - 8px * var(--deck-lift))) scaleX(calc(0.9 + 0.05 * var(--deck-lift)));
+	}
+
+	&__verdict {
+		position: absolute;
+		top: 54px;
+		padding: 6px 16px;
+		border-radius: 14px;
+		color: var(--c-on-state);
+		font-size: 20px;
+		font-weight: 700;
+		pointer-events: none;
+
+		&--done {
+			left: 20px;
+			background: var(--c-learned);
+			transform: rotate(-8deg);
+		}
+
+		&--again {
+			right: 20px;
+			background: var(--c-learn);
+			transform: rotate(8deg);
+		}
+	}
+
+	&__answers {
+		flex: none;
+		display: flex;
+		gap: 10px;
+		margin-top: 14px;
+	}
+
+	&__answer {
+		flex: 1;
+
+		&--again {
+			background: var(--c-learn-soft);
+			color: var(--c-learn);
+		}
+
+		&--done {
+			background: var(--c-learned);
+			color: var(--c-on-state);
+		}
+	}
+
+	&__result {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+		padding-bottom: 48px;
+		text-align: center;
+	}
+
+	&__result-mark {
+		display: grid;
+		place-items: center;
+		width: 104px;
+		height: 104px;
+		margin-bottom: 14px;
+		border-radius: 32px;
+		background: var(--c-sun);
+		color: var(--c-sun-ink);
+		font-size: 56px;
+		transform: rotate(-6deg);
+	}
+
+	&__result-actions {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		width: 100%;
+		max-width: 320px;
+		margin-top: 18px;
 	}
 }
 </style>

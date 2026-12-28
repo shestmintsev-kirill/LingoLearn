@@ -1,72 +1,41 @@
 <template>
-	<div class="column items-center">
-		<ProfileSwitcher class="q-mt-sm" />
-		<div class="q-pa-md row q-gutter-md justify-between q-mb-xl full-width">
-			<CardsCountWidget
-				:key="index"
-				v-for="(widget, index) in common.widgets"
-				:color="widget.color"
-				:count="cardsStore[widget.count].length"
-				:label="widget.label"
-				@click="openParticularCards(widget)"
+	<div class="app-page home">
+		<header class="home__header">
+			<ProfileSwitcher />
+			<q-btn
+				flat
+				class="icon-btn icon-btn--tinted"
+				:icon="iconAdd"
+				aria-label="Add card"
+				@click="cardsStore.showAddingCardDialog()"
 			/>
-		</div>
-		<div class="column items-center full-width q-mb-xl q-px-md">
-			<StudySessionStartCard
-				v-model="selectedSessionSize"
-				:due-count="dueCount"
-				@start="startStudy"
-			/>
-			<q-card
-				v-if="!dueCount"
-				bordered
-				class="home-empty-cta bg-grey-1 shadow-1 q-mt-md full-width"
-			>
-				<q-card-section class="text-center">
-					<div class="text-body2 text-grey-8 q-mb-md">No cards to learn right now.</div>
-					<div class="row q-gutter-sm justify-center">
-						<q-btn
-							no-caps
-							rounded
-							color="primary"
-							label="Add card"
-							@click="cardsStore.showAddingCardDialog()"
-						/>
-						<q-btn
-							no-caps
-							rounded
-							outline
-							color="primary"
-							label="Bulk import"
-							@click="cardsStore.showBulkImportDialog()"
-						/>
-					</div>
-				</q-card-section>
-			</q-card>
-		</div>
-		<CardsSection
-			:cardsShow="cardsShow"
-			:cardState="cardState"
-			@cardsShowUpdate="(value) => cardsShow = value"
-			@cardsStateUpdate="(value) => cardState = value"
+		</header>
+		<StudyHero
+			v-model="selectedSessionSize"
+			:session="unfinishedSession"
+			@update:model-value="saveSessionSize"
+			@start="startNewSession"
+			@continue="tabsStore.setTab('Cards')"
 		/>
+		<CardsOverview @select="openLibrary" />
 	</div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { useQuasar } from 'quasar'
 import { useCardsStore } from '@/stores/cards'
 import { useTabsStore } from '@/stores/tabs'
 import { useAuthStore } from '@/stores/auth'
 import { useProfilesStore } from '@/stores/profiles'
-import CardsCountWidget from './CardsCountWidget/CardsCountWidget.vue'
+import { useLibraryStore } from '@/stores/library'
+import CardsOverview from '@/components/CardsOverview/CardsOverview.vue'
 import ProfileSwitcher from '@/components/ProfileSwitcher/ProfileSwitcher.vue'
-import CardsSection from './CardsSection/CardsSection.vue'
-import StudySessionStartCard from '@/components/StudySessionStartCard/StudySessionStartCard.vue'
-import common from '@/common'
+import StudyHero from '@/components/StudyHero/StudyHero.vue'
+import { iconAdd } from '@/common/icons'
 import helpers from '@/helpers'
+import { buildLearnCards } from '@/helpers/learnQueue'
 import {
+	getSessionProgress,
 	getStudySessionSizePreference,
 	hasUnfinishedSession,
 	pickSessionCardIds,
@@ -74,93 +43,73 @@ import {
 	setStudySessionSizePreference
 } from '@/helpers/studySession'
 
-const $q = useQuasar()
 const cardsStore = useCardsStore()
 const tabsStore = useTabsStore()
 const authStore = useAuthStore()
 const profilesStore = useProfilesStore()
-
-const cardsShow = ref(false)
-const cardState = ref({ label: 'All', value: '' })
+const libraryStore = useLibraryStore()
 
 const selectedSessionSize = ref(20)
 
-const dueCount = computed(() => cardsStore.getToLearnCards?.length ?? 0)
+const dueCount = computed(() => cardsStore.getToLearnCards.length)
 
-const sessionLimit = computed(() => (selectedSessionSize.value === 'all' ? null : selectedSessionSize.value))
+const unfinishedSession = computed(() => {
+	const toLearn = cardsStore.getToLearnCards
+	// localStorage is not reactive: read again for every profile and card change
+	const stored = profilesStore.activeProfileId && helpers.userLSStorageCards('get')
+	if (!toLearn.length || !hasUnfinishedSession(stored)) return null
 
-const sessionSizeLabel = computed(() => {
-	if (selectedSessionSize.value === 'all') return 'all due cards'
-	return `${selectedSessionSize.value} cards`
+	const learnCards = buildLearnCards({ ...stored, toLearn, shuffleArray: (cards) => cards })
+	return learnCards.length ? getSessionProgress(stored.sessionCardIds, learnCards) : null
 })
 
 const applySavedPreference = () => {
-	const uid = authStore.user?.uid
-	const saved = getStudySessionSizePreference(uid)
+	const saved = getStudySessionSizePreference(authStore.user?.uid)
 	selectedSessionSize.value = resolveSessionSizeSelection(saved, dueCount.value)
 }
 
 onMounted(applySavedPreference)
 
-watch(dueCount, (count, prevCount) => {
-	if (count > 0 && !prevCount) applySavedPreference()
-})
+// Also when cards are added or deleted, so the size always exists among the options
+watch([dueCount, () => profilesStore.activeProfileId], applySavedPreference)
 
-watch(() => profilesStore.activeProfileId, applySavedPreference)
-
-watch(selectedSessionSize, (size) => {
+// Only an explicit choice is saved: a size lowered to fit fewer due cards is temporary
+const saveSessionSize = (size) => {
 	const uid = authStore.user?.uid
-	if (!uid) return
-	setStudySessionSizePreference(uid, size === 'all' ? null : size)
-})
-
-const openParticularCards = (widget) => {
-	const { count: cardStateFromWidget } = widget
-	cardsShow.value ||= true
-	cardState.value = common.cardStates.find((card) => card.value === cardStateFromWidget)
+	if (uid) setStudySessionSizePreference(uid, size === 'all' ? null : size)
 }
 
-const beginNewSession = () => {
+const openLibrary = (cardState) => {
+	libraryStore.reset()
+	libraryStore.cardState = cardState
+	tabsStore.setTab('Library')
+}
+
+const startNewSession = () => {
 	const toLearn = cardsStore.getToLearnCards
-	if (!toLearn?.length) return
-	helpers.userLSStorageCards('delete')
-	const sessionCardIds = pickSessionCardIds(toLearn, sessionLimit.value, helpers.shuffleArray)
+	if (!toLearn.length) return
+
+	const limit = selectedSessionSize.value === 'all' ? null : selectedSessionSize.value
 	helpers.userLSStorageCards('set', {
 		refreshCardsIds: [],
 		secondStepCardsIds: [],
-		sessionCardIds
+		sessionCardIds: pickSessionCardIds(toLearn, limit, helpers.shuffleArray)
 	})
 	tabsStore.setTab('Cards')
-}
-
-const startStudy = () => {
-	if (!dueCount.value) return
-
-	const stored = helpers.userLSStorageCards('get')
-	if (hasUnfinishedSession(stored)) {
-		$q.dialog({
-			title: 'Continue?',
-			message: `You have an unfinished session. Continue or start a new one (${sessionSizeLabel.value})?`,
-			cancel: { label: 'New session', flat: true, color: 'primary' },
-			ok: { label: 'Continue', color: 'primary' },
-			persistent: true
-		})
-			.onOk(() => {
-				tabsStore.setTab('Cards')
-			})
-			.onCancel(() => {
-				beginNewSession()
-			})
-		return
-	}
-
-	beginNewSession()
 }
 </script>
 
 <style lang="scss" scoped>
-.home-empty-cta {
-	max-width: 280px;
-	border-radius: 12px;
+.home {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+
+	&__header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+	}
 }
 </style>

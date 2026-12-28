@@ -35,7 +35,7 @@ export const getStudySessionSizePreference = (uid) => {
 	const raw = localStorage.getItem(studySessionSizePreferenceKey(uid))
 	if (raw === 'all' || raw === 'null') return null
 	const parsed = Number(raw)
-	return Number.isFinite(parsed) ? parsed : DEFAULT_SESSION_SIZE
+	return parsed > 0 ? parsed : DEFAULT_SESSION_SIZE
 }
 
 export const setStudySessionSizePreference = (uid, size) => {

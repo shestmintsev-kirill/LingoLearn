@@ -4,22 +4,19 @@
 		persistent
 		@hide="onDialogHide"
 	>
-		<q-card class="q-dialog-plugin">
-			<div class="flex justify-end bg-grey-4">
+		<q-card class="app-dialog">
+			<div class="app-dialog__head">
+				<h2 class="app-dialog__title">{{ isEditMode ? 'Edit card' : 'New card' }}</h2>
 				<q-btn
-					dense
-					rounded
-					unelevated
-					@click="onDialogHide"
-				>
-					<q-icon
-						name="close"
-						size="sm"
-					/>
-				</q-btn>
+					flat
+					class="icon-btn"
+					:icon="iconClose"
+					aria-label="Close"
+					@click="onDialogCancel"
+				/>
 			</div>
 			<q-form
-				class="q-gutter-xs q-px-lg q-pb-md q-pt-md"
+				class="card-form"
 				@submit="onSubmit"
 				@reset="onReset"
 			>
@@ -27,8 +24,8 @@
 					v-model="form.word"
 					autogrow
 					autocapitalize="off"
-					filled
-					label="Your new word *"
+					outlined
+					label="Word *"
 					lazy-rules
 					:rules="rules.word"
 				>
@@ -41,7 +38,8 @@
 							dense
 							:disable="!form.word?.length"
 							flat
-							icon="content_copy"
+							:icon="iconCopy"
+							aria-label="Copy word"
 							@click="copyWordValue"
 						/>
 					</template>
@@ -54,30 +52,29 @@
 							dense
 							:disable="sourceRecognition ? sourceRecognition !== 'word' : false"
 							:flat="!(isListening && sourceRecognition === 'word')"
-							:color="isListening && sourceRecognition === 'word' ? 'red' : 'grey-7'"
-							icon="mic"
+							:color="isListening && sourceRecognition === 'word' ? 'red' : undefined"
+							:icon="iconMic"
+							aria-label="Dictate"
 							@click="speechRecognitionHandler('word')"
 						/>
 					</template>
 				</q-input>
-				<!-- TODO Improve rule performance -->
-
 				<q-input
 					v-model="form.translate"
 					autogrow
 					autocapitalize="off"
-					filled
-					label="Translate for word *"
+					outlined
+					label="Translation *"
 					lazy-rules
-					:rules="[(val) => (val && val.length > 0) || 'Please type something']"
+					:rules="[(val) => !!val?.trim() || 'Please type something']"
 				/>
 
 				<q-input
 					v-model="form.example"
 					autogrow
 					autocapitalize="off"
-					filled
-					label="Your example"
+					outlined
+					label="Example"
 				>
 					<template
 						v-slot:prepend
@@ -88,26 +85,30 @@
 							dense
 							:disable="sourceRecognition ? sourceRecognition !== 'example' : false"
 							:flat="!(isListening && sourceRecognition === 'example')"
-							:color="isListening && sourceRecognition === 'example' ? 'red' : 'grey-7'"
-							icon="mic"
+							:color="isListening && sourceRecognition === 'example' ? 'red' : undefined"
+							:icon="iconMic"
+							aria-label="Dictate"
 							@click="speechRecognitionHandler('example')"
 						/>
 					</template>
 				</q-input>
 
-				<div class="q-mt-md row justify-around">
+				<div class="card-form__actions">
 					<q-btn
-						label="Reset"
+						flat
 						type="reset"
 						color="primary"
-						flat
+						class="btn-large"
+						label="Clear"
 					/>
 					<q-btn
-						:disable="isSaveDisabled"
-						label="Save"
+						unelevated
 						type="submit"
 						color="primary"
-						icon="save"
+						class="btn-large card-form__save"
+						label="Save"
+						:disable="isSaveDisabled"
+						:loading="isSaving"
 					/>
 				</div>
 			</q-form>
@@ -124,6 +125,7 @@ import { useAppStore } from '@/stores/app'
 import { useSpeakStore } from '@/stores/speak'
 import $snackBar from '@/services/snackBar'
 import helpers from '@/helpers'
+import { iconClose, iconCopy, iconMic } from '@/common/icons'
 
 defineEmits([...useDialogPluginComponent.emits])
 const props = defineProps({
@@ -137,7 +139,7 @@ const props = defineProps({
 const appStore = useAppStore()
 const speakStore = useSpeakStore()
 const cardsStore = useCardsStore()
-const { dialogRef, onDialogHide } = useDialogPluginComponent()
+const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } = useDialogPluginComponent()
 const speechRecognitionLangMap = {
 	en: 'en-US',
 	it: 'it-IT',
@@ -160,6 +162,7 @@ const form = ref({
 	example: ''
 })
 const sourceRecognition = ref('')
+const isSaving = ref(false)
 const { copy, isSupported: clipboardIsSupported } = useClipboard({ source: form.value.word })
 
 const speechRecognitionIsSupported = computed(() => {
@@ -168,10 +171,11 @@ const speechRecognitionIsSupported = computed(() => {
 const rules = computed(() => {
 	return {
 		word: [
+			(val) => !!val?.trim() || 'Please type something',
 			(val) => {
-				const isExistWord = (cardsStore.cards ?? []).find((card) => card.word?.toLowerCase() === val?.toLowerCase())
-				const isTheSameWord = form.value.word?.toLowerCase() === val?.toLowerCase()
-				return (isEditMode.value ? (!isExistWord || isTheSameWord) : !isExistWord) || 'Word already exists'
+				const word = val.toLowerCase()
+				const isUnchanged = isEditMode.value && props.card.word?.toLowerCase() === word
+				return isUnchanged || !cardsStore.cards.some((card) => card.word?.toLowerCase() === word) || 'Word already exists'
 			}
 		]
 	}
@@ -217,10 +221,18 @@ const copyWordValue = () => {
 }
 
 const onSubmit = async () => {
-	if (isEditMode.value) await cardsStore.updateCard(props.card.id, form.value)
-	else await cardsStore.addNewWord(form.value)
-	props.updateCallBack({ ...form.value, id: props.card?.id })
-	onDialogHide()
+	isSaving.value = true
+	try {
+		if (isEditMode.value) await cardsStore.updateCard(props.card.id, form.value)
+		else await cardsStore.addNewWord(form.value)
+		props.updateCallBack({ ...form.value, id: props.card?.id })
+		onDialogOK()
+	} catch (error) {
+		console.warn(error)
+		$snackBar.error('Something went wrong')
+	} finally {
+		isSaving.value = false
+	}
 }
 
 const onReset = () => {
@@ -232,4 +244,20 @@ const onReset = () => {
 }
 </script>
 
-<style lang="scss" scoped></style>
+<style lang="scss" scoped>
+.card-form {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+
+	&__actions {
+		display: flex;
+		gap: 8px;
+		margin-top: 16px;
+	}
+
+	&__save {
+		flex: 1;
+	}
+}
+</style>

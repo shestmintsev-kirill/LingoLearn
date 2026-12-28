@@ -3,10 +3,12 @@ import {
 	buildSessionSizeOptions,
 	filterCardsBySession,
 	getSessionProgress,
+	getStudySessionSizePreference,
 	hasUnfinishedSession,
 	pickSessionCardIds,
 	plannedSessionCount,
-	resolveSessionSizeSelection
+	resolveSessionSizeSelection,
+	setStudySessionSizePreference
 } from '@/helpers/studySession'
 
 const identityShuffle = (array) => array
@@ -92,5 +94,16 @@ describe('resolveSessionSizeSelection', () => {
 	it('falls back to largest valid step not above preference', () => {
 		expect(resolveSessionSizeSelection(37, 47)).toBe(35)
 		expect(resolveSessionSizeSelection(null, 20)).toBe('all')
+	})
+})
+
+describe('getStudySessionSizePreference', () => {
+	it('falls back to the default until the user picks a size', () => {
+		localStorage.clear()
+		expect(getStudySessionSizePreference('u1')).toBe(20)
+		setStudySessionSizePreference('u1', 35)
+		expect(getStudySessionSizePreference('u1')).toBe(35)
+		setStudySessionSizePreference('u1', null)
+		expect(getStudySessionSizePreference('u1')).toBeNull()
 	})
 })

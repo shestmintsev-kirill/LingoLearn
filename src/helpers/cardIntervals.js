@@ -25,3 +25,26 @@ export const calculateIntervals = (card, now = new Date()) => {
 	const intervalForLevel = rulesByLevel.find((rule) => rule.level === lvl) || { interval: (lvl - 10) * 20 }
 	return { lvl, realInterval, intervalForLevel }
 }
+
+const MINUTE = 60 * 1000
+const HOUR = 60 * MINUTE
+const DAY = 24 * HOUR
+
+/** Milliseconds until the card is due again, 0 if it is due already */
+export const getTimeUntilDue = (card, now = new Date()) => {
+	const { lvl, intervalForLevel } = calculateIntervals(card, now)
+	if (lvl === levelLines.toLearn) return 0
+	const timeLeft = new Date(card.date).getTime() + (intervalForLevel.interval * DAY) - now.getTime()
+	return Math.max(0, timeLeft || 0) // a card without a date gives NaN
+}
+
+export const formatTimeLeft = (ms) => {
+	if (ms >= DAY) return `${Math.floor(ms / DAY)} d`
+	if (ms >= HOUR) return `${Math.floor(ms / HOUR)} h`
+	return `${Math.max(1, Math.floor(ms / MINUTE))} min`
+}
+
+export const getLevelState = (level) => {
+	if (+level <= levelLines.toLearn) return 'learn'
+	return +level <= levelLines.known ? 'known' : 'learned'
+}

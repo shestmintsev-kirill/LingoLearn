@@ -1,35 +1,26 @@
 <template>
-	<div class="row justify-center q-gutter-md q-mt-sm q-pb-xs">
+	<div class="card-btns">
 		<q-btn
-			round
-			size="lg"
-			color="green-5"
-			icon="edit"
-			@click="cardsStore.showAddingCardDialog(card, (updated) => emit('editAction', updated))"
-		/>
-		<q-btn
-			round
-			size="lg"
-			color="orange-5"
-			icon="restart_alt"
-			@click="cardsStore.refreshCard(card.id)"
-		/>
-		<q-btn
-			round
-			size="lg"
-			color="red-5"
-			icon="delete"
-			@click="deleteHandler"
+			:key="action.label"
+			v-for="action in actions"
+			flat
+			class="icon-btn icon-btn--tinted"
+			:icon="action.icon"
+			:aria-label="action.label"
+			:disable="disable"
+			@click="action.handler"
 		/>
 	</div>
 </template>
 
 <script setup>
 import { useCardsStore } from '@/stores/cards'
+import { iconDelete, iconEdit, iconReset } from '@/common/icons'
 
 const emit = defineEmits(['editAction', 'deleteAction'])
 const props = defineProps({
-	card: { type: Object, default: () => ({}) }
+	card: { type: Object, default: () => ({}) },
+	disable: { type: Boolean, default: false }
 })
 
 const cardsStore = useCardsStore()
@@ -39,4 +30,23 @@ const deleteHandler = () => {
 	const { id } = props.card
 	cardsStore.deleteCard(id, true, () => emit('deleteAction', id))
 }
+
+const actions = [
+	{
+		label: 'Edit',
+		icon: iconEdit,
+		handler: () => cardsStore.showAddingCardDialog(props.card, (updated) => emit('editAction', updated))
+	},
+	{ label: 'Reset progress', icon: iconReset, handler: () => cardsStore.refreshCard(props.card.id) },
+	{ label: 'Delete', icon: iconDelete, handler: deleteHandler }
+]
 </script>
+
+<style lang="scss" scoped>
+.card-btns {
+	flex: none;
+	display: flex;
+	justify-content: center;
+	gap: 16px;
+}
+</style>

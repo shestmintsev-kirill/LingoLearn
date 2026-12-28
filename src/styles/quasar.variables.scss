@@ -1,15 +1,20 @@
 // It's highly recommended to change the default colors
 // to match your app's branding.
 
-$primary   : #027BE3;
-$secondary : #26A69A;
-$accent    : #9C27B0;
+$primary   : #0C7A88;
+$secondary : #1B7F46;
+$accent    : #FFC83D;
 
-$dark      : #1D1D1D;
+$dark      : #18272B;
+$dark-page : #0E191C;
 
-$positive  : #21BA45;
-$negative  : #C10015;
-$info      : #31CCEC;
-$warning   : #F2C037;
+$positive  : #1B7F46;
+$negative  : #C63D2B;
+$info      : #1D5FBF;
+$warning   : #C2410C;
+
+$typography-font-family : 'Onest Variable', -apple-system, 'Segoe UI', sans-serif;
+$generic-border-radius  : 14px;
+$button-border-radius   : 14px;
 
 @import '~quasar-variables-styl'

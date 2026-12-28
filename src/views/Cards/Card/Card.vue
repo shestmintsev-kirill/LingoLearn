@@ -1,72 +1,59 @@
 <template>
-	<q-card
-		flat
-		square
-		class="study-flashcard bg-grey-1"
-		@click="cardClickHandler"
+	<div
+		ref="surfaceRef"
+		class="study-flashcard"
+		@click="flip"
 	>
+		<div class="study-flashcard__meta">
+			<span>{{ currentStateOfCard === 'word' ? languageLabel : 'Translation' }}</span>
+			<span>Level {{ card.level }}</span>
+		</div>
 		<div
 			ref="bodyRef"
 			class="study-flashcard__body"
 		>
 			<div class="study-flashcard__content">
-				<div class="row items-center no-wrap justify-center">
-					<q-btn
-						v-show="!!card?.word && currentStateOfCard === 'word'"
-						class="speakBtn"
-						flat
-						round
-						@click.stop="speakStore.speak(card.word)"
-					>
-						<q-icon
-							:name="speakStore.isSpeaking && speakStore.speakingText === card.word ? 'stop_circle' : 'play_arrow'"
-							:color="speakStore.isSpeaking && speakStore.speakingText === card.word ? 'red' : 'green'"
-							size="32px"
-						/>
-					</q-btn>
-					<div class="text-h6 relative-position text-center">
-						<q-icon
-							v-if="isBlurCard"
-							class="absolute-center z-top"
-							name="visibility"
-							color="grey-7"
-							size="32px"
-							@click.stop="toVisible"
-						/>
-						<span :class="{ blur: isBlurCard }">
-							{{ card[currentStateOfCard] }}
-						</span>
-					</div>
-				</div>
 				<div
-					v-if="speakStore.showExamples && !!card?.example && currentStateOfCard === 'word'"
-					class="row q-mt-md items-center no-wrap justify-center"
+					class="study-flashcard__main"
+					:class="`study-flashcard__main--${textSize}`"
 				>
 					<q-btn
+						v-if="isBlurCard"
 						flat
-						round
-						@click.stop="speakStore.speak(card.example)"
-					>
-						<q-icon
-							:name="speakStore.isSpeaking && speakStore.speakingText === card.example ? 'stop_circle' : 'play_arrow'"
-							:color="speakStore.isSpeaking && speakStore.speakingText === card.example ? 'red' : 'green'"
-							size="24px"
-						/>
-					</q-btn>
-					<div
-						class="text-subtitle2 text-center"
-						:class="{ blur: isBlurCard }"
-					>
-						{{ card.example }}
-					</div>
+						class="study-flashcard__reveal icon-btn icon-btn--tinted"
+						:icon="iconVisible"
+						aria-label="Show the word"
+						@click.stop="toVisible"
+					/>
+					<span :class="{ blur: isBlurCard }">{{ card[currentStateOfCard] }}</span>
+				</div>
+				<SpeakButton
+					v-if="!!card.word && currentStateOfCard === 'word'"
+					:text="card.word"
+					size="lg"
+				/>
+				<div
+					v-if="speakStore.showExamples && !!card.example && currentStateOfCard === 'word'"
+					class="study-flashcard__example"
+				>
+					<span :class="{ blur: isBlurCard }">{{ card.example }}</span>
+					<SpeakButton
+						:text="card.example"
+						size="sm"
+					/>
 				</div>
 			</div>
 		</div>
-	</q-card>
+	</div>
 </template>
+
 <script setup>
 import { useSpeakStore } from '@/stores/speak'
+import { useProfilesStore } from '@/stores/profiles'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import SpeakButton from '@/components/SpeakButton/SpeakButton.vue'
+import { getLanguageLabel } from '@/common/languages'
+import { iconVisible } from '@/common/icons'
 
 const emits = defineEmits(['clickHandler'])
 const props = defineProps({
@@ -76,9 +63,13 @@ const props = defineProps({
 })
 
 const speakStore = useSpeakStore()
+const profilesStore = useProfilesStore()
 
 const visibleState = ref(true)
 const bodyRef = ref(null)
+const surfaceRef = ref(null)
+
+const languageLabel = computed(() => getLanguageLabel(profilesStore.activeProfile?.lang))
 
 const isBlurCard = computed(() => {
 	if (!speakStore.withShuffle) return false
@@ -93,12 +84,30 @@ const currentStateOfCard = computed(() => {
 	return console.warn("Card's state not found")
 })
 
-// The same element is reused for every card and side, so its scroll position would carry over
+const textSize = computed(() => {
+	const { length } = props.card[currentStateOfCard.value] ?? ''
+	if (length <= 24) return 'lg'
+	return length <= 80 ? 'md' : 'sm'
+})
+
+// The same element is reused for every card and side
 watch(
 	() => [props.card?.id, currentStateOfCard.value],
-	() => bodyRef.value?.scrollTo(0, 0),
+	([id], [prevId]) => {
+		bodyRef.value?.scrollTo(0, 0)
+		// Not when the side changes back for the next card
+		if (id === prevId && props.isSecondShowing) playTurn()
+	},
 	{ flush: 'post' }
 )
+
+const playTurn = () => {
+	if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+	surfaceRef.value?.animate?.([{ transform: 'rotateY(-85deg)' }, { transform: 'rotateY(0)' }], {
+		duration: 260,
+		easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)'
+	})
+}
 
 onMounted(() => {
 	nextTick(() => {
@@ -109,38 +118,99 @@ onMounted(() => {
 const toVisible = () => {
 	visibleState.value = false
 }
-const cardClickHandler = () => {
+const flip = () => {
 	visibleState.value = true
 	emits('clickHandler', currentStateOfCard)
 }
+
+defineExpose({ flip })
 </script>
 <style lang="scss" scoped>
 .study-flashcard {
-	width: 100%;
+	display: flex;
+	flex-direction: column;
 	height: 100%;
-	min-height: 100%;
-	display: grid;
-	grid-template-rows: 100%;
-	place-items: center;
-	box-shadow: none;
-	background: $grey-1 !important;
-}
+	border: 1px solid var(--c-line);
+	border-radius: 28px;
+	background: var(--c-surface);
+	box-shadow: var(--shadow-card);
+	overflow: hidden;
+	cursor: pointer;
+	user-select: none;
 
-.study-flashcard__body {
-	width: 100%;
-	height: 100%;
-	display: grid;
-	place-items: center;
-	padding: 24px 16px;
-	box-sizing: border-box;
-	overflow-y: auto;
-	overscroll-behavior-y: contain;
-	touch-action: pan-y;
-}
+	&__meta {
+		flex: none;
+		display: flex;
+		justify-content: space-between;
+		padding: 18px 22px 0;
+		color: var(--c-muted);
+		font-size: 14px;
+		font-weight: 500;
+	}
 
-.study-flashcard__content {
-	overflow-wrap: anywhere;
-	width: 100%;
-	max-width: 100%;
+	&__body {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		padding: 16px 22px 24px;
+		overflow-y: auto;
+		overscroll-behavior-y: contain;
+		touch-action: pan-y;
+	}
+
+	// Auto margins center short text and keep the start of long text reachable
+	&__content {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 20px;
+		width: 100%;
+		margin: auto;
+		text-align: center;
+		overflow-wrap: anywhere;
+	}
+
+	&__main {
+		position: relative;
+		max-width: 100%;
+		font-weight: 700;
+		letter-spacing: -0.015em;
+
+		&--lg {
+			font-size: 36px;
+			line-height: 1.15;
+		}
+
+		&--md {
+			font-size: 26px;
+			line-height: 1.25;
+		}
+
+		&--sm {
+			font-size: 20px;
+			font-weight: 600;
+			line-height: 1.4;
+			letter-spacing: 0;
+		}
+	}
+
+	&__reveal {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		z-index: 1;
+		transform: translate(-50%, -50%);
+	}
+
+	&__example {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		max-width: 100%;
+		padding-top: 18px;
+		border-top: 1px solid var(--c-line);
+		font-size: 17px;
+		line-height: 1.4;
+	}
 }
 </style>

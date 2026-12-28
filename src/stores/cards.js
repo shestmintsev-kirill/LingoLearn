@@ -151,9 +151,10 @@ export const useCardsStore = defineStore('cards', () => {
 
 		if (withConfirm) {
 			$q.dialog({
-				title: 'Confirm',
-				message: 'Are you sure to delete this card?',
-				cancel: true,
+				title: 'Delete this card?',
+				message: 'It will be gone for good.',
+				cancel: { flat: true, label: 'Cancel' },
+				ok: { unelevated: true, color: 'negative', label: 'Delete' },
 				persistent: true
 			})
 				.onOk(async () => {
@@ -183,11 +184,10 @@ export const useCardsStore = defineStore('cards', () => {
 		if (!helpers.userLSStorageCards('get')) return
 
 		const docSnap = await getDoc(cardRef)
-		const {
-			refreshCardsIds = [],
-			secondStepCardsIds = [],
-			sessionCardIds = []
-		} = helpers.userLSStorageCards('get')
+		const stored = helpers.userLSStorageCards('get')
+		// The session could be finished while the server was answering
+		if (!stored) return
+		const { refreshCardsIds, secondStepCardsIds, sessionCardIds } = stored
 
 		const updFn = (card) => {
 			if (card.id === cardId) return { ...docSnap.data(), id: cardId }
@@ -203,9 +203,10 @@ export const useCardsStore = defineStore('cards', () => {
 	}
 	const refreshCard = async (cardId) => {
 		$q.dialog({
-			title: 'Confirm',
-			message: 'Are you sure to refresh this card?',
-			cancel: true,
+			title: 'Reset progress?',
+			message: 'The card goes back to level 1.',
+			cancel: { flat: true, label: 'Cancel' },
+			ok: { unelevated: true, color: 'primary', label: 'Reset' },
 			persistent: true
 		})
 			.onOk(async () => {

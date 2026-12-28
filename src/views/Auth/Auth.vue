@@ -1,85 +1,44 @@
 <template>
-	<q-page class="flex flex-center light-blue-1">
-		<q-card
-			class="q-pb-md shadow-2 my_card"
-			bordered
-		>
-			<q-card-section class="q-pa-none">
-				<q-tabs
-					v-model="authMode"
-					no-caps
-				>
-					<q-tab
-						:ripple="false"
-						name="login"
-						label="Log in"
-					/>
-					<q-tab
-						:ripple="false"
-						name="register"
-						label="Register"
-					/>
-				</q-tabs>
-				<q-separator />
-			</q-card-section>
-			<q-form
-				class="q-px-md"
-				:class="{ 'q-mt-xl': !isLogin }"
-				@submit.prevent="submitAuth"
+	<main class="auth">
+		<div class="auth__inner">
+			<div
+				class="auth__deck"
+				aria-hidden="true"
 			>
-				<q-card-section
-					v-if="isLogin"
-					class="text-center"
+				<span />
+				<span />
+				<span>Hello</span>
+			</div>
+			<h1 class="auth__title">Learn words that stick</h1>
+
+			<div class="surface auth__card">
+				<q-btn-toggle
+					v-model="authMode"
+					class="segmented"
+					spread
+					unelevated
+					:ripple="false"
+					:options="[
+						{ label: 'Log in', value: 'login' },
+						{ label: 'Register', value: 'register' }
+					]"
+				/>
+				<q-form
+					class="auth__form"
+					@submit.prevent="submitAuth"
 				>
-					<div class="text-grey-9 text-h5 text-weight-bold q-mb-lg">Log in to your account</div>
-					<div class="row justify-center q-gutter-md">
-						<q-btn
-							type="button"
-							unelevated
-							color="grey-2"
-							:loading="isSubmitting"
-							@click="signInWithGoogle"
-						>
-							<q-img
-								width="25px"
-								height="25px"
-								src="@/assets/google-icon.svg"
-								alt="Google Icon"
-							/>
-						</q-btn>
-					</div>
-				</q-card-section>
-				<q-card-section
-					v-else
-					class="text-center"
-				>
-					<div class="text-grey-9 text-h5 text-weight-bold">Create an account</div>
-				</q-card-section>
-				<q-card-section class="q-pt-xs">
-					<div
-						v-if="isLogin"
-						class="text-grey-9"
-					>
-						Or log in with an email
-					</div>
 					<q-input
 						v-model="email"
-						class="q-mt-md"
-						color="grey-8"
-						dense
 						outlined
 						type="email"
 						autocomplete="email"
-						label="Email Address"
+						label="Email"
 						:rules="emailRules"
 						lazy-rules
 					/>
 					<q-input
 						v-model="password"
-						dense
-						color="grey-8"
 						outlined
-						class="q-mt-md"
 						:autocomplete="isLogin ? 'current-password' : 'new-password'"
 						label="Password"
 						:type="isPwd ? 'password' : 'text'"
@@ -87,43 +46,58 @@
 						lazy-rules
 					>
 						<template v-slot:append>
-							<q-icon
-								:name="isPwd ? 'visibility_off' : 'visibility'"
-								class="cursor-pointer"
+							<q-btn
+								flat
+								class="icon-btn"
+								:icon="isPwd ? iconHidden : iconVisible"
+								:aria-label="isPwd ? 'Show password' : 'Hide password'"
 								@click="isPwd = !isPwd"
 							/>
 						</template>
 					</q-input>
 					<q-btn
+						type="submit"
+						unelevated
+						color="primary"
+						class="full-width btn-large"
+						:label="isLogin ? 'Log in' : 'Create account'"
+						:loading="isSubmitting"
+					/>
+					<q-btn
 						v-if="isLogin"
-						type="button"
 						flat
-						dense
-						no-caps
-						class="q-mt-sm q-px-none text-grey-9"
+						color="primary"
+						class="full-width auth__forgot"
 						label="Forgot your password?"
 						@click="onForgotPassword"
 					/>
-				</q-card-section>
-				<q-card-section class="q-pt-none">
+				</q-form>
+				<template v-if="isLogin">
+					<div class="auth__or app-muted">or</div>
 					<q-btn
-						type="submit"
-						color="dark"
-						size="md"
-						:label="isLogin ? 'Log in' : 'Register'"
-						:loading="isSubmitting"
-						no-caps
-						class="full-width"
-					/>
-				</q-card-section>
-			</q-form>
-		</q-card>
-	</q-page>
+						flat
+						class="full-width btn-large auth__google"
+						:disable="isSubmitting"
+						@click="signInWithGoogle"
+					>
+						<img
+							width="22"
+							height="22"
+							src="@/assets/google-icon.svg"
+							alt=""
+						>
+						Continue with Google
+					</q-btn>
+				</template>
+			</div>
+		</div>
+	</main>
 </template>
 
 <script setup>
 import { useAuthStore } from '@/stores/auth'
 import { computed, ref } from 'vue'
+import { iconHidden, iconVisible } from '@/common/icons'
 
 const authStore = useAuthStore()
 
@@ -166,12 +140,99 @@ const onForgotPassword = () => authStore.sendPasswordReset(email.value)
 </script>
 
 <style lang="scss" scoped>
-.my_card {
-	width: 80vw;
-	max-width: 500px;
-	min-width: 250px;
-	min-height: 433px;
-	border-radius: 8px;
-	box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+.auth {
+	display: flex;
+	height: 100dvh;
+	height: 100svh;
+	padding: calc(24px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
+	background: var(--c-hero);
+	color: var(--c-hero-text);
+	overflow-y: auto;
+	touch-action: pan-y;
+
+	&__inner {
+		width: 100%;
+		max-width: 420px;
+		margin: auto;
+	}
+
+	&__deck {
+		position: relative;
+		width: 120px;
+		height: 116px;
+		margin: 0 auto 20px;
+
+		span {
+			position: absolute;
+			inset: 4px 14px;
+			display: grid;
+			place-items: center;
+			border-radius: 18px;
+			background: var(--c-hero-soft);
+			font-size: 24px;
+			font-weight: 700;
+			transform: rotate(-16deg);
+			transform-origin: 50% 110%;
+		}
+
+		span:nth-child(2) {
+			background: #ffffff;
+			transform: rotate(-3deg);
+		}
+
+		span:nth-child(3) {
+			background: var(--c-sun);
+			color: var(--c-sun-ink);
+			transform: rotate(10deg);
+		}
+	}
+
+	&__title {
+		margin: 0 0 20px;
+		font-size: 30px;
+		font-weight: 700;
+		line-height: 1.15;
+		letter-spacing: -0.02em;
+		text-align: center;
+	}
+
+	&__card {
+		padding: 16px;
+		color: var(--c-text);
+	}
+
+	&__form {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		margin-top: 18px;
+	}
+
+	&__forgot {
+		min-height: 44px;
+	}
+
+	&__or {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		margin: 4px 0 10px;
+
+		&::before,
+		&::after {
+			content: '';
+			flex: 1;
+			height: 1px;
+			background: var(--c-line);
+		}
+	}
+
+	&__google {
+		background: var(--c-inset);
+
+		img {
+			margin-right: 10px;
+		}
+	}
 }
 </style>

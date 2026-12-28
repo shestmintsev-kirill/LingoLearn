@@ -3,6 +3,10 @@ module.exports = defineConfig({
 	transpileDependencies: ['quasar'],
 
 	pwa: {
+		themeColor: '#EDF4F4',
+		manifestOptions: {
+			background_color: '#EDF4F4'
+		},
 		workboxOptions: {
 			skipWaiting: false,
 			clientsClaim: true,

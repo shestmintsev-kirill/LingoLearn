@@ -8,9 +8,9 @@ export default () => {
 
 	watch(isOnline, (nv) => {
 		const connectionWrongBody = {
-			message: 'You have lost connection to the internet.',
-			boxClass: 'bg-grey-2 text-grey-9',
-			spinnerColor: 'red-12'
+			message: 'No internet connection',
+			boxClass: 'app-offline',
+			spinnerColor: 'primary'
 		}
 		if (!nv) $q.loading.show(connectionWrongBody)
 		else $q.loading.hide()

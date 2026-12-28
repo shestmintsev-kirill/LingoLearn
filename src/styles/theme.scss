@@ -1,0 +1,62 @@
+:root {
+	--c-page: #edf4f4;
+	--c-surface: #ffffff;
+	--c-inset: #e0ebec;
+	--c-text: #11282d;
+	--c-muted: #50686e;
+	--c-line: #d5e2e4;
+
+	--c-hero: #0a4c57;
+	--c-hero-soft: #18606c;
+	--c-hero-text: #ffffff;
+	--c-hero-muted: #b5d6da;
+	--c-sun: #ffc83d;
+	--c-sun-ink: #2b2100;
+
+	// Card states: to learn, known, learned
+	--c-learn: #c2410c;
+	--c-learn-soft: #fdeadf;
+	--c-known: #1d5fbf;
+	--c-known-soft: #e2edfc;
+	--c-learned: #1b7f46;
+	--c-learned-soft: #dcf3e5;
+	--c-on-state: #ffffff;
+	// Brighter variants for bars and dots, not for text
+	--c-learn-fill: #f0703c;
+	--c-known-fill: #3f84e8;
+	--c-learned-fill: #2fa564;
+
+	--shadow-card: 0 1px 2px rgba(10, 60, 70, 0.06), 0 10px 28px -12px rgba(10, 60, 70, 0.22);
+	--radius-card: 24px;
+	--radius-control: 14px;
+}
+
+.body--dark {
+	--q-primary: #5cc9d6;
+	--q-secondary: #5fd08e;
+	--q-negative: #ff8d7c;
+
+	--c-page: #0e191c;
+	--c-surface: #18272b;
+	--c-inset: #22353a;
+	--c-text: #e9f3f4;
+	--c-muted: #9db4b9;
+	--c-line: #2a3f45;
+
+	--c-hero: #11474f;
+	--c-hero-soft: #1d5a64;
+	--c-hero-muted: #a9ced3;
+
+	--c-learn: #ff9a62;
+	--c-learn-soft: #3d2a20;
+	--c-known: #85b6ff;
+	--c-known-soft: #1f3150;
+	--c-learned: #5fd08e;
+	--c-learned-soft: #1b3b2a;
+	--c-on-state: #0e191c;
+	--c-learn-fill: var(--c-learn);
+	--c-known-fill: var(--c-known);
+	--c-learned-fill: var(--c-learned);
+
+	--shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 28px -12px rgba(0, 0, 0, 0.6);
+}
