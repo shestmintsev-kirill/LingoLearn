@@ -163,6 +163,7 @@ const getReturnDate = (card) => {
 
 <style lang="scss" scoped>
 .card-item {
+	overflow-wrap: anywhere;
 	border-bottom: 1px $grey-4 solid;
 	-webkit-box-shadow: 0px 0px 11px -5px rgba(0, 0, 0, 0.75);
 	-moz-box-shadow: 0px 0px 11px -5px rgba(0, 0, 0, 0.75);

@@ -5,7 +5,10 @@
 		class="study-flashcard bg-grey-1"
 		@click="cardClickHandler"
 	>
-		<div class="study-flashcard__body">
+		<div
+			ref="bodyRef"
+			class="study-flashcard__body"
+		>
 			<div class="study-flashcard__content">
 				<div class="row items-center no-wrap justify-center">
 					<q-btn
@@ -63,7 +66,7 @@
 </template>
 <script setup>
 import { useSpeakStore } from '@/stores/speak'
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 const emits = defineEmits(['clickHandler'])
 const props = defineProps({
@@ -75,6 +78,7 @@ const props = defineProps({
 const speakStore = useSpeakStore()
 
 const visibleState = ref(true)
+const bodyRef = ref(null)
 
 const isBlurCard = computed(() => {
 	if (!speakStore.withShuffle) return false
@@ -88,6 +92,13 @@ const currentStateOfCard = computed(() => {
 	if (props.isSecondShowing && props.cardIsExistInSecondStep(props.card.id)) return props.card.firstWasTranslate ? 'translate' : 'word'
 	return console.warn("Card's state not found")
 })
+
+// The same element is reused for every card and side, so its scroll position would carry over
+watch(
+	() => [props.card?.id, currentStateOfCard.value],
+	() => bodyRef.value?.scrollTo(0, 0),
+	{ flush: 'post' }
+)
 
 onMounted(() => {
 	nextTick(() => {
@@ -109,6 +120,7 @@ const cardClickHandler = () => {
 	height: 100%;
 	min-height: 100%;
 	display: grid;
+	grid-template-rows: 100%;
 	place-items: center;
 	box-shadow: none;
 	background: $grey-1 !important;
@@ -121,9 +133,13 @@ const cardClickHandler = () => {
 	place-items: center;
 	padding: 24px 16px;
 	box-sizing: border-box;
+	overflow-y: auto;
+	overscroll-behavior-y: contain;
+	touch-action: pan-y;
 }
 
 .study-flashcard__content {
+	overflow-wrap: anywhere;
 	width: 100%;
 	max-width: 100%;
 }

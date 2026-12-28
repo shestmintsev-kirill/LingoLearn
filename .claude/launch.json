@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "english-class",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "serve", "--", "--host", "0.0.0.0", "--port", "8081"],
+      "port": 8081
+    }
+  ]
+}
