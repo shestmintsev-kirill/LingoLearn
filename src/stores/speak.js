@@ -1,21 +1,19 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { userSettingsDoc } from '@/helpers/firestoreUser'
-import { getDoc, setDoc } from 'firebase/firestore'
-import { useAuthStore } from './auth'
+import { useProfilesStore } from './profiles'
 import { useSpeechSynthesis } from '@vueuse/core'
 import { useAppStore } from './app'
 import $snackBar from '@/services/snackBar'
 
 export const useSpeakStore = defineStore('speak', () => {
 	const appStore = useAppStore()
+	const profilesStore = useProfilesStore()
 
 	const voices = ref([])
 	const pitch = ref(1)
 	const rate = ref(1)
 	const speechSynthesis = window.speechSynthesis
 	const currentVoice = ref(null)
-	const userRef = ref(null)
 	const speakingText = ref('')
 	const currentLanguage = ref('en')
 	const withShuffle = ref(true)
@@ -34,7 +32,8 @@ export const useSpeakStore = defineStore('speak', () => {
 
 	const getPreparedVoices = computed(() =>
 		voicesAccordingByLang.value.map((voice, index) => ({
-			...voice,
+			name: voice.name,
+			lang: voice.lang,
 			label: `${voice.name} (${voice.lang})`,
 			index
 		}))
@@ -67,9 +66,9 @@ export const useSpeakStore = defineStore('speak', () => {
 		if (!prepared.length) return
 
 		const saved = pendingSavedVoice.value
-		if (saved?.name) {
+		if (saved?.label) {
 			currentVoice.value =
-				prepared.find((voice) => voice.name === saved.name && voice.lang === saved.lang) ?? prepared[0]
+				prepared.find((voice) => voice.label === saved.label) ?? prepared[0]
 		} else if (!currentVoice.value) {
 			const safariCondition = (voice) => voice.label.includes('Samantha') || voice.label.includes('Саманта')
 			if (appStore.userBrowser === 'safari') {
@@ -81,63 +80,39 @@ export const useSpeakStore = defineStore('speak', () => {
 		pendingSavedVoice.value = null
 	}
 
-	const defaultUserSettings = {
-		lang: 'en',
-		currentVoice: null,
-		pitch: 1,
-		rate: 1,
-		withShuffle: true,
-		showExamples: true
-	}
+	let saveSettingsTimer = null
+	let hydrationTimer = null
+	let lastSaveToastAt = 0
 
-	const initUserSettings = async () => {
-		const authStore = useAuthStore()
-		userRef.value = userSettingsDoc(authStore.user.uid)
-		const userSnap = await getDoc(userRef.value)
-		if (!userSnap.exists()) {
-			await setDoc(userRef.value, defaultUserSettings)
-		}
-
-		const settings = userSnap.exists() ? { ...defaultUserSettings, ...userSnap.data() } : defaultUserSettings
-		const {
-			rate: userRate,
-			currentVoice: userCurrentVoice,
-			pitch: userPitch,
-			lang,
-			withShuffle: userShuffleSetting,
-			showExamples: userShowExamples
-		} = settings
-
+	const applyProfileSettings = (profile) => {
 		isRestoringSettings.value = true
-		pendingSavedVoice.value = userCurrentVoice
-		rate.value = userRate
-		pitch.value = userPitch
-		withShuffle.value = userShuffleSetting
-		showExamples.value = userShowExamples
-		currentLanguage.value = lang
+		stopSpeak()
+		pendingSavedVoice.value = profile.currentVoice
+		currentVoice.value = null
+		rate.value = profile.rate
+		pitch.value = profile.pitch
+		withShuffle.value = profile.withShuffle
+		showExamples.value = profile.showExamples
+		currentLanguage.value = profile.lang
 		resolveCurrentVoice()
 		isRestoringSettings.value = false
 		settingsHydrated.value = false
-		setTimeout(() => {
+		clearTimeout(hydrationTimer)
+		hydrationTimer = setTimeout(() => {
 			settingsHydrated.value = true
 		}, 800)
 	}
 
-	let saveSettingsTimer = null
-	let lastSaveToastAt = 0
-
-	const saveUserSettings = async ({ showToast = true } = {}) => {
+	const saveUserSettings = async ({ showToast = true, profileId = profilesStore.activeProfileId } = {}) => {
 		try {
-			const payload = {
+			await profilesStore.updateProfile(profileId, {
 				pitch: pitch.value,
 				rate: rate.value,
 				currentVoice: currentVoice.value,
 				lang: currentLanguage.value,
 				withShuffle: withShuffle.value,
 				showExamples: showExamples.value
-			}
-			if (!userRef.value) return
-			await setDoc(userRef.value, payload, { merge: true })
+			})
 			if (showToast) {
 				const now = Date.now()
 				if (now - lastSaveToastAt > 2000) {
@@ -151,10 +126,24 @@ export const useSpeakStore = defineStore('speak', () => {
 		}
 	}
 
+	watch(
+		() => profilesStore.activeProfileId,
+		(id, prevId) => {
+			if (saveSettingsTimer) {
+				clearTimeout(saveSettingsTimer)
+				saveSettingsTimer = null
+				saveUserSettings({ showToast: false, profileId: prevId })
+			}
+			if (id) applyProfileSettings(profilesStore.activeProfile)
+		},
+		{ flush: 'sync' }
+	)
+
 	const scheduleSaveUserSettings = () => {
 		if (isRestoringSettings.value || !settingsHydrated.value) return
 		clearTimeout(saveSettingsTimer)
 		saveSettingsTimer = setTimeout(() => {
+			saveSettingsTimer = null
 			saveUserSettings({ showToast: true })
 		}, 500)
 	}
@@ -199,7 +188,6 @@ export const useSpeakStore = defineStore('speak', () => {
 		getPreparedVoices,
 		withShuffle,
 		showExamples,
-		initUserSettings,
 		saveUserSettings,
 		setSpeechSynthesis,
 		speak,

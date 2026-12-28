@@ -22,15 +22,6 @@ import { useCurrentUser, useFirebaseAuth } from 'vuefire'
 
 const BATCH_LIMIT = 500
 
-const defaultUserSettings = {
-	lang: 'en',
-	currentVoice: null,
-	pitch: 1,
-	rate: 1,
-	withShuffle: true,
-	showExamples: true
-}
-
 const welcomeCard = {
 	date: new Date().toISOString(),
 	example: 'You start from your first word',
@@ -128,22 +119,18 @@ export const useAuthStore = defineStore('auth', () => {
 	}
 	const createUserCollection = async () => {
 		const { uid, email } = user.value
-		const legacySnap = await getDocs(legacyCardsCollection(email))
+		const settingsRef = userSettingsDoc(uid)
+		// Runs once per account: repeating the legacy copy would bring deleted cards back
+		if ((await getDoc(settingsRef)).data()?.legacyMigrated) return
 
+		const legacySnap = await getDocs(legacyCardsCollection(email))
 		await migrateLegacyCards(uid, email)
 		await migrateLegacySettings(uid, email)
 
 		const cardsSnap = await getDocs(userCardsCollection(uid))
-		if (cardsSnap.size > 0) return
+		if (!cardsSnap.size && legacySnap.empty) await addDoc(userCardsCollection(uid), welcomeCard)
 
-		if (!legacySnap.empty) return
-
-		const settingsSnap = await getDoc(userSettingsDoc(uid))
-		if (!settingsSnap.exists()) {
-			await setDoc(userSettingsDoc(uid), defaultUserSettings)
-		}
-
-		await addDoc(userCardsCollection(uid), welcomeCard)
+		await setDoc(settingsRef, { legacyMigrated: true }, { merge: true })
 	}
 
 	return {

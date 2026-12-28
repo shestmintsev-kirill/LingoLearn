@@ -1,5 +1,6 @@
 <template>
 	<div class="column items-center">
+		<ProfileSwitcher class="q-mt-sm" />
 		<div class="q-pa-md row q-gutter-md justify-between q-mb-xl full-width">
 			<CardsCountWidget
 				:key="index"
@@ -58,7 +59,9 @@ import { useQuasar } from 'quasar'
 import { useCardsStore } from '@/stores/cards'
 import { useTabsStore } from '@/stores/tabs'
 import { useAuthStore } from '@/stores/auth'
+import { useProfilesStore } from '@/stores/profiles'
 import CardsCountWidget from './CardsCountWidget/CardsCountWidget.vue'
+import ProfileSwitcher from '@/components/ProfileSwitcher/ProfileSwitcher.vue'
 import CardsSection from './CardsSection/CardsSection.vue'
 import StudySessionStartCard from '@/components/StudySessionStartCard/StudySessionStartCard.vue'
 import common from '@/common'
@@ -75,6 +78,7 @@ const $q = useQuasar()
 const cardsStore = useCardsStore()
 const tabsStore = useTabsStore()
 const authStore = useAuthStore()
+const profilesStore = useProfilesStore()
 
 const cardsShow = ref(false)
 const cardState = ref({ label: 'All', value: '' })
@@ -101,6 +105,8 @@ onMounted(applySavedPreference)
 watch(dueCount, (count, prevCount) => {
 	if (count > 0 && !prevCount) applySavedPreference()
 })
+
+watch(() => profilesStore.activeProfileId, applySavedPreference)
 
 watch(selectedSessionSize, (size) => {
 	const uid = authStore.user?.uid

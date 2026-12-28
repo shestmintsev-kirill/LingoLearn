@@ -6,7 +6,10 @@
 	>
 		<div class="app-page-container">
 			<transition :name="tabsStore.currentAnimationName">
-				<component :is="currentComponent" />
+				<component
+					:is="currentComponent"
+					v-if="!loading"
+				/>
 			</transition>
 		</div>
 	</q-page>
@@ -62,6 +65,7 @@ import { useTabsStore } from '@/stores/tabs'
 import { useCardsStore } from '@/stores/cards'
 import { useQuasar } from 'quasar'
 import { useAuthStore } from '@/stores/auth'
+import { useProfilesStore } from '@/stores/profiles'
 import helpers from '@/helpers'
 import { getLearnTabBadgeCount } from '@/helpers/learnQueue'
 
@@ -71,6 +75,7 @@ const speakStore = useSpeakStore()
 const tabsStore = useTabsStore()
 const cardsStore = useCardsStore()
 const authStore = useAuthStore()
+const profilesStore = useProfilesStore()
 
 const loading = ref(true)
 const sessionStorageTick = ref(0)
@@ -112,7 +117,7 @@ onMounted(() => {
 const initialAppHandler = async () => {
 	$q.loading.show()
 	await authStore.createUserCollection()
-	await speakStore.initUserSettings()
+	await profilesStore.loadProfiles()
 	speakStore.setSpeechSynthesis()
 	$q.loading.hide()
 	loading.value = false

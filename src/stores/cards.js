@@ -5,15 +5,20 @@ import { defineStore, storeToRefs } from 'pinia'
 import { useQuasar } from 'quasar'
 import { computed, ref, watch } from 'vue'
 import { useAuthStore } from './auth'
+import { useProfilesStore } from './profiles'
 import AddingCardDialog from '@/components/CardDialog/CardDialog.vue'
 import BulkImportDialog from '@/components/BulkImportDialog/BulkImportDialog.vue'
 import $snackBar from '@/services/snackBar'
 import helpers from '@/helpers'
 import { calculateIntervals, levelLines } from '@/helpers/cardIntervals'
+import { filterCardsByProfile, getCardsOwnedByProfile, sessionStorageKey } from '@/helpers/profiles'
+
+const BATCH_LIMIT = 500
 
 export const useCardsStore = defineStore('cards', () => {
 	const $q = useQuasar()
 	const authStore = useAuthStore()
+	const profilesStore = useProfilesStore()
 	const { user } = storeToRefs(authStore)
 
 	const getCardsRef = () => {
@@ -22,20 +27,23 @@ export const useCardsStore = defineStore('cards', () => {
 		return userCardsCollection(uid)
 	}
 
-	const cards = ref([])
+	const allCards = ref([])
+	const cards = computed(() => getProfileCards(profilesStore.activeProfileId))
 	let unsubscribeCards = null
+
+	const getProfileCards = (profileId) => filterCardsByProfile(allCards.value, profilesStore.profiles, profileId)
 
 	const bindCardsCollection = (uid) => {
 		unsubscribeCards?.()
 		unsubscribeCards = null
-		cards.value = []
+		allCards.value = []
 
 		if (!uid) return
 
 		unsubscribeCards = onSnapshot(
 			userCardsCollection(uid),
 			(snapshot) => {
-				cards.value = snapshot.docs.map((docSnap) => ({
+				allCards.value = snapshot.docs.map((docSnap) => ({
 					id: docSnap.id,
 					...docSnap.data()
 				}))
@@ -86,14 +94,14 @@ export const useCardsStore = defineStore('cards', () => {
 	// actions
 	const addNewWord = async (form) => {
 		const { word, translate, example = '' } = form
-		await addDoc(getCardsRef(), { word, translate, example, date: new Date().toISOString(), level: 1 })
+		await addDoc(getCardsRef(), { word, translate, example, date: new Date().toISOString(), level: 1, profileId: profilesStore.activeProfileId })
 		$snackBar.success('Card added')
 	}
 	const bulkAddWords = async (words) => {
 		if (!words.length) return
 
-		const BATCH_LIMIT = 500
 		const date = new Date().toISOString()
+		const profileId = profilesStore.activeProfileId
 
 		try {
 			for (let i = 0; i < words.length; i += BATCH_LIMIT) {
@@ -102,7 +110,7 @@ export const useCardsStore = defineStore('cards', () => {
 
 				chunk.forEach(({ word, translate, example = '' }) => {
 					const docRef = doc(getCardsRef())
-					batch.set(docRef, { word, translate, example, date, level: 1 })
+					batch.set(docRef, { word, translate, example, date, level: 1, profileId })
 				})
 
 				await batch.commit()
@@ -155,6 +163,18 @@ export const useCardsStore = defineStore('cards', () => {
 				.onCancel(() => {})
 				.onDismiss(() => {})
 		} else await removeHandler()
+	}
+	const deleteProfile = async (profileId) => {
+		const { uid } = user.value
+		const ownedCards = getCardsOwnedByProfile(allCards.value, profileId)
+
+		for (let i = 0; i < ownedCards.length; i += BATCH_LIMIT) {
+			const batch = writeBatch(db)
+			ownedCards.slice(i, i + BATCH_LIMIT).forEach(({ id }) => batch.delete(userCardDoc(uid, id)))
+			await batch.commit()
+		}
+		await profilesStore.removeProfile(profileId)
+		localStorage.removeItem(sessionStorageKey(uid, profileId))
 	}
 	const updateCard = async (cardId, body) => {
 		const cardRef = userCardDoc(user.value.uid, cardId)
@@ -227,6 +247,9 @@ export const useCardsStore = defineStore('cards', () => {
 		getKnownCards,
 		getToLearnCards,
 		cards,
+		allCards,
+		getProfileCards,
+		deleteProfile,
 		getCardsRef
 	}
 })

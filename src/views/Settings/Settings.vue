@@ -199,12 +199,8 @@ import { useQuasar } from 'quasar'
 import { ref, watch } from 'vue'
 import snackBar from '@/services/snackBar'
 import helpers from '@/helpers'
+import { languages } from '@/common/languages'
 
-const languages = [
-	{ label: 'English', value: 'en' },
-	{ label: 'Italian', value: 'it' },
-	{ label: 'French', value: 'fr' }
-]
 const initialTexts = {
 	en: "This text is for checking the current speaker's voice",
 	it: "Questo testo serve per controllare la voce dell'attuale oratore",

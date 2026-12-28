@@ -1,4 +1,6 @@
 import { useAuthStore } from '@/stores/auth'
+import { useProfilesStore } from '@/stores/profiles'
+import { sessionStorageKey } from '@/helpers/profiles'
 
 export default {
 	isEqualObjects(firstObj, secondObj) {
@@ -32,9 +34,10 @@ export default {
 	userLSStorageCards(action, payload) {
 		const authStore = useAuthStore()
 		const uid = authStore.user?.uid
-		if (!uid) return null
+		const { activeProfileId } = useProfilesStore()
+		if (!uid || !activeProfileId) return null
 
-		const key = `processedCards_${uid}`
+		const key = sessionStorageKey(uid, activeProfileId)
 		if (action === 'get') {
 			const stored = JSON.parse(localStorage[key] ?? 'null')
 			if (!stored) return null
