@@ -80,6 +80,7 @@
 			class="cards-page__actions"
 			:card="getCurrentCard"
 			@editAction="cardEditHandler"
+			@deleteAction="cardDeleteHandler"
 		/>
 	</div>
 </template>
@@ -279,6 +280,14 @@ watch(learnCards, (nv) => {
 	}
 })
 
+// Show the next card from its front side as soon as the current one is deleted
+watch(
+	() => cardsStore.getCards.length,
+	(count, prevCount) => {
+		if (count < prevCount) isSecondShowing.value = false
+	}
+)
+
 watch(sessionProgressValue, () => nextTick(() => scheduleMeasureDeckHeight()))
 
 onMounted(() => {
@@ -380,6 +389,18 @@ const cardEditHandler = (updCard) => {
 	secondStepCardsIds.value = secondStepCardsIds.value.map(updFn)
 	refreshCardsIds.value = refreshCardsIds.value.map(updFn)
 	snackBar.success('Card was edited')
+}
+const cardDeleteHandler = (cardId) => {
+	const restSessionIds = sessionCardIds.value.filter((id) => id !== cardId)
+	// An empty session means "all due cards", so keep the last id and let the session complete
+	if (restSessionIds.length) sessionCardIds.value = restSessionIds
+	secondStepCardsIds.value = secondStepCardsIds.value.filter((card) => card.id !== cardId)
+	refreshCardsIds.value = refreshCardsIds.value.filter((card) => card.id !== cardId)
+
+	if (!cardsStore.getCards.length) {
+		helpers.userLSStorageCards('delete')
+		tabsStore.setTab('Home')
+	}
 }
 const cardIsExistInSecondStep = (id) => secondStepCardsIds.value.map((card) => card.id).includes(id)
 const cardIsExistInRefreshCards = (id) => refreshCardsIds.value.map((card) => card.id).includes(id)

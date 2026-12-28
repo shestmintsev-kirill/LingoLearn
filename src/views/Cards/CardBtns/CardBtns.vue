@@ -14,16 +14,29 @@
 			icon="restart_alt"
 			@click="cardsStore.refreshCard(card.id)"
 		/>
+		<q-btn
+			round
+			size="lg"
+			color="red-5"
+			icon="delete"
+			@click="deleteHandler"
+		/>
 	</div>
 </template>
 
 <script setup>
 import { useCardsStore } from '@/stores/cards'
 
-const emit = defineEmits(['editAction'])
-defineProps({
+const emit = defineEmits(['editAction', 'deleteAction'])
+const props = defineProps({
 	card: { type: Object, default: () => ({}) }
 })
 
 const cardsStore = useCardsStore()
+
+const deleteHandler = () => {
+	// By the time the callback runs, props.card is already the next card
+	const { id } = props.card
+	cardsStore.deleteCard(id, true, () => emit('deleteAction', id))
+}
 </script>
