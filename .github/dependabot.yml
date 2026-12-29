@@ -1,0 +1,23 @@
+# https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    # Small updates come in one pull request, every major version in its own
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Vite supports only sass 1.x, remove this when it accepts 2.x
+      - dependency-name: sass-embedded
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

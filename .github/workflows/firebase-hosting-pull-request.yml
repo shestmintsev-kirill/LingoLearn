@@ -16,7 +16,9 @@ jobs:
       - run: npm ci && npm run test:unit && npm run build
         env:
           VUE_APP_FIREBASE_API_KEY: ${{ secrets.VUE_APP_FIREBASE_API_KEY }}
-      - uses: FirebaseExtended/action-hosting-deploy@v0
+      # Dependabot has no access to the secrets, its pull requests are only tested and built
+      - if: github.event.pull_request.user.login != 'dependabot[bot]'
+        uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: '${{ secrets.GITHUB_TOKEN }}'
           firebaseServiceAccount: '${{ secrets.FIREBASE_SERVICE_ACCOUNT_ENGLISH_APP_PWA }}'
