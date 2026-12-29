@@ -4,7 +4,7 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
 
 // Initialize Firebase
 export const firebaseApp = initializeApp({
-	apiKey: process.env.VUE_APP_FIREBASE_API_KEY,
+	apiKey: import.meta.env.VUE_APP_FIREBASE_API_KEY,
 	authDomain: 'english-app-pwa.firebaseapp.com',
 	projectId: 'english-app-pwa',
 	storageBucket: 'english-app-pwa.appspot.com',
@@ -17,7 +17,7 @@ export const db = initializeFirestore(firebaseApp, {
 	localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
 })
 
-if (process.env.NODE_ENV === 'production') {
+if (import.meta.env.PROD) {
 	isSupported().then((supported) => {
 		if (supported) getAnalytics(firebaseApp)
 	})

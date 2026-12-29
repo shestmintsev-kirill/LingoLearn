@@ -2,6 +2,8 @@
 
 ## Project setup
 
+Node.js 26 is required, `nvm use` picks it from `.nvmrc`.
+
 ```
 npm install
 ```
@@ -24,7 +26,7 @@ npm run build
 npm run test:unit
 ```
 
-### Lints and fixes files
+### Lints files
 
 ```
 npm run lint
@@ -32,4 +34,4 @@ npm run lint
 
 ### Customize configuration
 
-See [Configuration Reference](https://cli.vuejs.org/config/).
+See [Vite configuration](https://vite.dev/config/).

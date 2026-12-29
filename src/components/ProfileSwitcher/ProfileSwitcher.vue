@@ -135,6 +135,6 @@ const openDialog = (profile) => $q.dialog({ component: ProfileDialog, componentP
 
 <style lang="scss">
 .profile-switcher__menu {
-	width: 300px;
+	min-width: min(300px, 95vw); // Quasar sets the width itself
 }
 </style>

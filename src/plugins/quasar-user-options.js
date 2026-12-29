@@ -1,4 +1,4 @@
-import '@/styles/quasar.scss'
+import 'quasar/src/css/index.sass'
 import '@fontsource-variable/onest'
 import iconSet from 'quasar/icon-set/svg-material-symbols-rounded'
 import { Notify, Dialog, Dark } from 'quasar'

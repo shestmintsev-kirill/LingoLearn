@@ -120,7 +120,7 @@ const toVisible = () => {
 }
 const flip = () => {
 	visibleState.value = true
-	emits('clickHandler', currentStateOfCard)
+	emits('clickHandler', currentStateOfCard.value)
 }
 
 defineExpose({ flip })

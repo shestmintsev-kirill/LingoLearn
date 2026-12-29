@@ -1,15 +1,21 @@
-import { fsrs, Rating } from 'ts-fsrs'
+import { Rating } from 'ts-fsrs'
+import { FSRS6Model, FSRS6_DEFAULT_WEIGHTS } from 'ts-fsrs/models/fsrs-6'
 
 /**
  * When to show a card again, by FSRS: https://github.com/open-spaced-repetition/ts-fsrs
  * A card keeps its memory state in stability (days until the chance to recall it drops to 90%) and difficulty (1–10).
+ *
+ * Not FSRS-7: its memory state has to be rebuilt from the full history of answers, which is not stored.
  */
-const scheduler = fsrs({
-	request_retention: 0.9,
-	maximum_interval: 365,
-	enable_fuzz: false,
-	enable_short_term: false // only the first answer of a session counts, the rest is practice
+const model = FSRS6Model.create({
+	config: {
+		weights: [...FSRS6_DEFAULT_WEIGHTS],
+		enableShortTerm: false, // only the first answer of a session counts, the rest is practice
+		numRelearningSteps: 0
+	}
 })
+const DESIRED_RETENTION = 0.9
+const MAX_INTERVAL = 365
 
 /** The day starts at night, so a late session still belongs to the evening */
 const DAY_START_HOUR = 4
@@ -48,11 +54,11 @@ const getDaysPassed = (card, now) => Math.max(0, Math.round((getDayStart(now) - 
 /** Days between the last review and the next one */
 export const getInterval = (card) => {
 	const memory = getMemory(card)
-	return memory ? scheduler.next_interval(memory.stability, 0) : 0
+	return memory ? Math.min(MAX_INTERVAL, Math.max(1, Math.round(model.nextInterval(memory, DESIRED_RETENTION)))) : 0
 }
 
 const rate = (card, rating, now) => {
-	const { stability, difficulty } = scheduler.next_state(getMemory(card), getDaysPassed(card, now), rating)
+	const { stability, difficulty } = model.step({ memoryState: getMemory(card), rating, elapsedDays: getDaysPassed(card, now) })
 	return { stability, difficulty, date: now.toISOString() }
 }
 
@@ -97,7 +103,7 @@ export const getTimeUntilDue = (card, now = new Date()) => {
 
 /** Most forgotten first; every fourth card is a new one, so a long queue does not block new words */
 export const orderForStudy = (cards, now = new Date()) => {
-	const getRecallChance = (card) => (card.isLapsed ? 0 : scheduler.forgetting_curve(getDaysPassed(card, now), getMemory(card).stability))
+	const getRecallChance = (card) => (card.isLapsed ? 0 : model.forgettingCurve(getMemory(card), getDaysPassed(card, now)))
 	const newCards = cards.filter((card) => !getMemory(card))
 	const reviews = cards
 		.filter(getMemory)

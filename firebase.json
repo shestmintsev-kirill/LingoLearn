@@ -11,7 +11,7 @@
     ],
     "rewrites": [
       {
-        "source": "!/@(js|css|fonts|img)/**",
+        "source": "!/@(assets|img)/**",
         "destination": "/index.html"
       }
     ],
@@ -26,7 +26,7 @@
         ]
       },
       {
-        "source": "/@(js|css|fonts)/**",
+        "source": "/assets/**",
         "headers": [
           {
             "key": "Cache-Control",

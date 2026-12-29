@@ -432,8 +432,8 @@ const refreshCard = () => {
 		refreshCardsIds.value.push(refreshed)
 	}
 }
-const cardClickHandler = (currentStateOfCard) => {
-	if (currentStateOfCard.value === 'translate' && !isSecondShowing.value) speakStore.speak(getCurrentCard.value?.word)
+const cardClickHandler = (shownSide) => {
+	if (shownSide === 'translate' && !isSecondShowing.value) speakStore.speak(getCurrentCard.value?.word)
 	isSecondShowing.value ||= true
 }
 const cardDeleteHandler = (cardId) => {

@@ -1,4 +1,4 @@
-module.exports = {
+export default {
 	printWidth: 180,
 	singleQuote: true,
 	trailingComma: 'none',

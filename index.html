@@ -7,7 +7,7 @@
 		<meta name="description" content="Flashcards that help you remember words of a new language" />
 		<meta name="google" content="notranslate" />
 		<meta name="mobile-web-app-capable" content="yes" />
-		<title><%= htmlWebpackPlugin.options.title %></title>
+		<title>LingoLearn</title>
 		<script>
 			// Page color before the styles load, the same logic as in src/services/theme.js
 			;(function () {
@@ -16,15 +16,12 @@
 				document.documentElement.style.background = isDark ? '#0E191C' : '#EDF4F4'
 			})()
 		</script>
-		<% (htmlWebpackPlugin.options.splashScreens || []).forEach(({ width, height, ratio }) => { ['light', 'dark'].forEach((theme) => { %>
-		<link rel="apple-touch-startup-image" media="screen and (device-width: <%= width %>px) and (device-height: <%= height %>px) and (-webkit-device-pixel-ratio: <%= ratio %>) and (orientation: portrait) and (prefers-color-scheme: <%= theme %>)" href="<%= BASE_URL %>img/splash/<%= width %>x<%= height %>@<%= ratio %>-<%= theme %>.png" />
-		<% }) }) %>
 	</head>
 	<body>
 		<noscript>
-			<strong>We're sorry but <%= htmlWebpackPlugin.options.title %> doesn't work properly without JavaScript enabled. Please enable it to continue.</strong>
+			<strong>We're sorry but LingoLearn doesn't work properly without JavaScript enabled. Please enable it to continue.</strong>
 		</noscript>
 		<div id="app"></div>
-		<!-- built files will be auto injected -->
+		<script type="module" src="/src/main.js"></script>
 	</body>
 </html>

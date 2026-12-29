@@ -1,7 +1,7 @@
-@import url('./reset.scss');
-@import './theme.scss';
-@import './animations.scss';
-@import './components.scss';
+@use './reset';
+@use './theme';
+@use './animations';
+@use './components';
 
 // for iOS pwa
 body {
