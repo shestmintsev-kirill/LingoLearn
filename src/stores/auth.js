@@ -49,6 +49,8 @@ const welcomeCard = {
 export const useAuthStore = defineStore('auth', () => {
 	const auth = useFirebaseAuth()
 	const googleAuthProvider = new GoogleAuthProvider()
+	// Otherwise Google silently takes the account used last time
+	googleAuthProvider.setCustomParameters({ prompt: 'select_account' })
 	const user = isDemo() ? ref(demoUser) : useCurrentUser()
 	const isGoogleUser = computed(() => Boolean(user.value?.providerData?.some(({ providerId }) => providerId === 'google.com')))
 

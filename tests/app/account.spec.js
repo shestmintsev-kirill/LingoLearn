@@ -68,6 +68,13 @@ describe('login form', () => {
 		expect(auth.signInWithEmailAndPassword).toHaveBeenCalledWith(expect.anything(), email, 'secret123')
 	})
 
+	it('lets the user choose a Google account every time', async () => {
+		const { user } = await openApp({ user: null })
+		await click(user, 'Continue with Google')
+		const [, provider] = auth.signInWithPopup.mock.lastCall
+		expect(provider.parameters).toEqual({ prompt: 'select_account' })
+	})
+
 	it('explains why the login failed', async () => {
 		vi.spyOn(console, 'warn').mockImplementation(() => {})
 		auth.signInWithEmailAndPassword.mockRejectedValueOnce({ code: 'auth/invalid-credential' })
