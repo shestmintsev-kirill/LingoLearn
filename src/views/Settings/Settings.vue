@@ -73,6 +73,7 @@
 		<section class="surface settings__group settings__voice">
 			<q-select
 				v-model="speakStore.currentLanguage"
+				behavior="menu"
 				outlined
 				emit-value
 				map-options
@@ -81,6 +82,7 @@
 			/>
 			<q-select
 				v-model="speakStore.currentVoice"
+				behavior="menu"
 				outlined
 				:options="speakStore.getPreparedVoices"
 				option-label="label"

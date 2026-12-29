@@ -1,6 +1,7 @@
 import { useSpeechSynthesis } from '@vueuse/core'
 import { defineStore, storeToRefs } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
+import { getVoiceName, isJunkVoice } from '@/helpers/voices'
 import { useAppStore } from './app'
 import { useProfilesStore } from './profiles'
 import { useSettingsStore } from './settings'
@@ -16,20 +17,25 @@ export const useSpeakStore = defineStore('speak', () => {
 	const voices = shallowRef([])
 	const speakingText = ref('')
 
-	const langVoices = computed(() => voices.value.filter((voice) => voice.lang.startsWith(lang.value)))
+	const langVoices = computed(() => voices.value.filter((voice) => voice.lang.startsWith(lang.value) && !isJunkVoice(voice)))
 	const getPreparedVoices = computed(() =>
-		langVoices.value.map((voice, index) => ({ name: voice.name, lang: voice.lang, label: `${voice.name} (${voice.lang})`, index }))
+		langVoices.value.map((voice, index) => ({ name: voice.name, lang: voice.lang, label: `${getVoiceName(voice)} (${voice.lang})`, index }))
 	)
 
+	const getSavedVoice = () => {
+		const saved = settingsStore.currentVoice?.label
+		// It used to be saved under its name in the language of the device
+		return getPreparedVoices.value.find((voice) => voice.label === saved || `${voice.name} (${voice.lang})` === saved)
+	}
 	const getDefaultVoice = () => {
 		const prepared = getPreparedVoices.value
 		if (settingsStore.currentVoice?.label) return prepared[0] // the saved one is not on this device
-		const samantha = appStore.isSafari && prepared.find(({ label }) => label.includes('Samantha') || label.includes('Саманта'))
+		const samantha = appStore.isSafari && prepared.find(({ label }) => label.includes('Samantha'))
 		return samantha || prepared.at(-1)
 	}
 	/** The voice to read with. The saved one stays in the settings even if this device does not have it */
 	const currentVoice = computed({
-		get: () => getPreparedVoices.value.find(({ label }) => label === settingsStore.currentVoice?.label) ?? getDefaultVoice() ?? null,
+		get: () => getSavedVoice() ?? getDefaultVoice() ?? null,
 		set: (voice) => {
 			settingsStore.currentVoice = voice
 		}

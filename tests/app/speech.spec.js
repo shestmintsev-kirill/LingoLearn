@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/dom'
-import { describe, expect, it } from 'vitest'
+import { Platform } from 'quasar'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { button, click, daysAgo, makeProfile, openApp, readSettings, seedAccount } from '../support/app'
-import { breakSpeaking, spoken } from '../support/browser'
+import { breakSpeaking, russianPhoneVoices, spoken } from '../support/browser'
 
 const profiles = {
 	default: makeProfile({ currentVoice: { label: 'Anna (en-GB)', index: 0 }, rate: 0.7 }),
@@ -112,5 +113,44 @@ describe('words read by themselves', () => {
 		await answer(user)
 		await click(user, 'Listen')
 		await waitFor(() => expect(words()).toHaveLength(1)) // only the button
+	})
+})
+
+describe('the list of voices', () => {
+	afterEach(() => vi.restoreAllMocks())
+
+	it('has English names and no joke or robot voices on a phone in Russian', async () => {
+		vi.spyOn(window.speechSynthesis, 'getVoices').mockReturnValue(russianPhoneVoices)
+		seedAccount({ cards: { dog: {} } })
+		const { user } = await openApp({ page: 'Settings' })
+		await user.click(await screen.findByLabelText('Speaker'))
+		const names = (await screen.findAllByRole('option')).map(({ textContent }) => textContent)
+		expect(names).toEqual(['Daniel (en-GB)', 'Samantha (en-US)', 'Samantha (Enhanced) (en-US)'])
+	})
+
+	it('finds the voice saved under its Russian name', async () => {
+		vi.spyOn(window.speechSynthesis, 'getVoices').mockReturnValue(russianPhoneVoices)
+		seedAccount({ cards: { dog: {} }, profiles: { default: makeProfile({ currentVoice: { label: 'Саманта (en-US)', index: 1 } }) } })
+		const { user } = await openApp({ page: 'Library' })
+		await listen(user, 'dog')
+		await waitFor(() => expect(spoken).toMatchObject([{ voice: 'Саманта' }]))
+	})
+
+	it('has no robots in Chrome, where the language is a part of the name', async () => {
+		const chromeVoices = ['Samantha', 'Eddy (English (US))', 'Bad News'].map((name) => ({ name, lang: 'en-US', voiceURI: name }))
+		vi.spyOn(window.speechSynthesis, 'getVoices').mockReturnValue(chromeVoices)
+		seedAccount({ cards: { dog: {} } })
+		const { user } = await openApp({ page: 'Settings' })
+		await user.click(await screen.findByLabelText('Speaker'))
+		expect(await screen.findAllByRole('option')).toHaveLength(1)
+	})
+
+	it('opens on a phone under the field, not in a dialog that moves the screen', async () => {
+		vi.spyOn(Platform.is, 'mobile', 'get').mockReturnValue(true)
+		seedAccount({ cards: { dog: {} } })
+		const { user } = await openApp({ page: 'Settings' })
+		await user.click(await screen.findByLabelText('Speaker'))
+		await screen.findAllByRole('option')
+		expect(screen.queryByRole('dialog')).toBeNull()
 	})
 })

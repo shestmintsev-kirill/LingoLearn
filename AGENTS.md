@@ -49,6 +49,8 @@ Data in Firestore: cards in `users/{uid}/cards/{id}`, profiles and settings in `
 - **Report handled errors with `reportError(error, 'place')`**, it goes to Google Analytics. Never send the text of an error: it may quote a card.
 - **A batch holds 500 writes** at most, split longer lists by `BATCH_LIMIT`.
 - **Installed apps must be able to update.** Do not rename `service-worker.js`, `manifest.json` or the `cacheId`. A new version starts only after the user presses "Update".
+- **`q-select` needs `behavior="menu"`**: by default it opens a dialog on phones, and on iOS the screen behind it jumps.
+- **Safari translates names of voices**, take them from `helpers/voices.js`.
 - **`sass-embedded` stays on 1.x** until Vite supports 2.x.
 - Environment variables start with `VUE_APP_`. Never commit `.env` or service account keys: the repository is public.
 

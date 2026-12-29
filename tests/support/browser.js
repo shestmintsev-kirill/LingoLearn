@@ -9,6 +9,15 @@ export const voices = [
 	{ name: 'Franz', lang: 'de-DE' },
 	{ name: 'Gloria', lang: 'es-ES' }
 ]
+/** As Safari lists them on a phone in Russian */
+export const russianPhoneVoices = [
+	{ name: 'Дэниэл', lang: 'en-GB', voiceURI: 'com.apple.voice.super-compact.en-GB.Daniel' },
+	{ name: 'Саманта', lang: 'en-US', voiceURI: 'com.apple.voice.super-compact.en-US.Samantha' },
+	{ name: 'Саманта (улучшенный)', lang: 'en-US', voiceURI: 'com.apple.voice.enhanced.en-US.Samantha' },
+	{ name: 'Плохие новости', lang: 'en-US', voiceURI: 'com.apple.speech.synthesis.voice.BadNews' },
+	{ name: 'Воббл', lang: 'en-US', voiceURI: 'com.apple.speech.synthesis.voice.Deranged' },
+	{ name: 'Эдди', lang: 'en-US', voiceURI: 'com.apple.eloquence.en-US.Eddy' }
+]
 
 /** Texts read aloud, the last one is being read until it is stopped */
 export const spoken = []

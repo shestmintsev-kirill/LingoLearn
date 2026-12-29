@@ -21,6 +21,7 @@
 				/>
 				<q-select
 					v-model="lang"
+					behavior="menu"
 					outlined
 					emit-value
 					map-options
