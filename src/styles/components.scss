@@ -181,8 +181,9 @@
 	font-weight: 500;
 }
 
-.app-toast .q-btn {
-	color: inherit !important;
+// Quasar paints the actions with the primary color
+.app-toast .q-notification__actions {
+	color: inherit;
 }
 
 .app-toast--success {

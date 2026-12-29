@@ -6,6 +6,7 @@ const show = (type, message, timeout) =>
 		message,
 		timeout,
 		position: 'top',
+		textColor: undefined, // white by default, unreadable on the light colors of the dark theme
 		classes: `app-toast app-toast--${type}`,
 		actions: [{ icon: iconClose, round: true, dense: true, color: 'inherit', 'aria-label': 'Close' }]
 	})
