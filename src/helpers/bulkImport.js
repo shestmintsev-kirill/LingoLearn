@@ -1,12 +1,17 @@
 const normalizeString = (value) => (typeof value === 'string' ? value.trim() : '')
 
-const extractWordsArray = (parsed) => {
+/** Exported files hold every profile, only the cards of the current one are taken */
+const findProfile = (profiles, { name, lang } = {}) =>
+	profiles.find((profile) => profile?.lang === lang && profile.name === name) ?? profiles.find((profile) => profile?.lang === lang)
+
+const extractWordsArray = (parsed, activeProfile) => {
 	if (Array.isArray(parsed)) return parsed
+	if (parsed && Array.isArray(parsed.profiles)) return findProfile(parsed.profiles, activeProfile)?.words ?? []
 	if (parsed && Array.isArray(parsed.words)) return parsed.words
 	return null
 }
 
-export const parseBulkWordsJson = (rawJson, existingWords = []) => {
+export const parseBulkWordsJson = (rawJson, existingWords = [], activeProfile = undefined) => {
 	if (!rawJson?.trim()) {
 		return { items: [], error: null }
 	}
@@ -18,9 +23,13 @@ export const parseBulkWordsJson = (rawJson, existingWords = []) => {
 		return { items: [], error: 'Invalid JSON format' }
 	}
 
-	const wordsArray = extractWordsArray(parsed)
+	const wordsArray = extractWordsArray(parsed, activeProfile)
 	if (!wordsArray) {
 		return { items: [], error: 'JSON must be an array of words or { "words": [...] }' }
+	}
+
+	if (!wordsArray.length) {
+		return { items: [], error: 'No cards for this profile in the JSON' }
 	}
 
 	const existingSet = new Set(existingWords.map((card) => card.word?.toLowerCase()).filter(Boolean))

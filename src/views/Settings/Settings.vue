@@ -126,6 +126,17 @@
 		<section class="surface settings__list">
 			<q-item
 				clickable
+				:disable="!cardsStore.allCards.length"
+				@click="exportCards"
+			>
+				<q-item-section>
+					<q-item-label>Export cards</q-item-label>
+					<q-item-label class="app-muted">All profiles with progress, in one file</q-item-label>
+				</q-item-section>
+				<q-item-section side><q-icon :name="iconExport" /></q-item-section>
+			</q-item>
+			<q-item
+				clickable
 				@click="reloadApp"
 			>
 				<q-item-section>
@@ -150,13 +161,18 @@
 <script setup>
 import { useSpeakStore } from '@/stores/speak'
 import { useAuthStore } from '@/stores/auth'
+import { useAppStore } from '@/stores/app'
+import { useCardsStore } from '@/stores/cards'
+import { useProfilesStore } from '@/stores/profiles'
 import { useQuasar } from 'quasar'
 import { computed, ref, watch } from 'vue'
 import snackBar from '@/services/snackBar'
 import helpers from '@/helpers'
+import { buildCardsExport, getExportFileName } from '@/helpers/cardExport'
+import { saveFile } from '@/services/saveFile'
 import { languages } from '@/common/languages'
 import { getSavedTheme, setTheme, themeOptions } from '@/services/theme'
-import { iconDelete, iconLogout, iconReload } from '@/common/icons'
+import { iconDelete, iconExport, iconLogout, iconReload } from '@/common/icons'
 import SpeakButton from '@/components/SpeakButton/SpeakButton.vue'
 
 const initialTexts = {
@@ -167,11 +183,22 @@ const initialTexts = {
 
 const speakStore = useSpeakStore()
 const authStore = useAuthStore()
+const appStore = useAppStore()
+const cardsStore = useCardsStore()
+const profilesStore = useProfilesStore()
 const $q = useQuasar()
 
 const theme = ref(getSavedTheme())
 const accountName = computed(() => authStore.user?.displayName || authStore.user?.email || '')
 const text = ref(initialTexts[speakStore.currentLanguage])
+
+const exportCards = async () => {
+	const { allCards } = cardsStore
+	const content = JSON.stringify(buildCardsExport(allCards, profilesStore.profiles), null, 2)
+	const file = new File([content], getExportFileName(), { type: 'application/json' })
+	const result = await saveFile(file, { preferShare: appStore.isMobileDevice })
+	if (result !== 'cancelled') snackBar.success(`Exported ${allCards.length} ${allCards.length === 1 ? 'card' : 'cards'}`)
+}
 
 const reloadApp = () => {
 	window.location.reload()

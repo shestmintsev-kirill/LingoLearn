@@ -4,6 +4,7 @@ export {
 	symRoundedClose as iconClose,
 	symRoundedContentCopy as iconCopy,
 	symRoundedDelete as iconDelete,
+	symRoundedDownload as iconExport,
 	symRoundedEdit as iconEdit,
 	symRoundedKeyboardArrowDown as iconExpandMore,
 	symRoundedLogout as iconLogout,

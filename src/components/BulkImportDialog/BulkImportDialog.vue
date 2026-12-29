@@ -17,7 +17,7 @@
 			</div>
 
 			<div>
-				<p class="app-muted q-mb-md">Paste JSON with word, translate and optional example fields.</p>
+				<p class="app-muted q-mb-md">Paste JSON with word, translate and optional example fields, or the text of an exported file.</p>
 
 				<q-input
 					v-model="jsonInput"
@@ -124,6 +124,7 @@ import { useDialogPluginComponent } from 'quasar'
 import { computed, ref } from 'vue'
 import { useClipboard } from '@vueuse/core'
 import { useCardsStore } from '@/stores/cards'
+import { useProfilesStore } from '@/stores/profiles'
 import { BULK_IMPORT_JSON_EXAMPLE, parseBulkWordsJson } from '@/helpers/bulkImport'
 import { iconClose, iconCopy } from '@/common/icons'
 import $snackBar from '@/services/snackBar'
@@ -131,6 +132,7 @@ import $snackBar from '@/services/snackBar'
 defineEmits([...useDialogPluginComponent.emits])
 
 const cardsStore = useCardsStore()
+const profilesStore = useProfilesStore()
 const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } = useDialogPluginComponent()
 const { copy } = useClipboard()
 
@@ -146,7 +148,7 @@ const hasUnselectedNewItems = computed(() =>
 )
 
 const parseJson = () => {
-	const { items: parsedItems, error } = parseBulkWordsJson(jsonInput.value, cardsStore.cards ?? [])
+	const { items: parsedItems, error } = parseBulkWordsJson(jsonInput.value, cardsStore.cards ?? [], profilesStore.activeProfile)
 	items.value = parsedItems
 	parseError.value = error
 }
