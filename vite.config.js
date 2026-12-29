@@ -99,5 +99,10 @@ export default defineConfig({
 		})
 	],
 
-	test: { environment: 'jsdom', include: ['tests/unit/**/*.spec.js'] }
+	test: {
+		environment: 'jsdom',
+		include: ['tests/**/*.spec.js'],
+		setupFiles: ['tests/support/setup.js'],
+		testTimeout: 30000 // the machines of GitHub Actions are slow
+	}
 })

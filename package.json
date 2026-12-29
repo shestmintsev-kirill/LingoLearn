@@ -32,6 +32,8 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@quasar/vite-plugin": "^2.0.2",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/user-event": "^14.6.15",
     "@vitejs/plugin-vue": "^6.1.2",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
