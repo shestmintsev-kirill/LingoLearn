@@ -1,33 +1,23 @@
-import { register } from 'register-service-worker'
+import { Workbox } from 'workbox-window'
 import { notifyAppUpdate } from '@/services/appUpdate'
 
-if (import.meta.env.PROD) {
-	register(`${import.meta.env.BASE_URL}service-worker.js`, {
-		ready() {
-			console.log('App is being served from cache by a service worker.\n' + 'For more details, visit https://goo.gl/AFskqB')
-		},
-		registered(registration) {
-			console.log('Service worker has been registered.')
-			// An installed app is resumed rather than reopened, so look for updates every time it comes back
-			document.addEventListener('visibilitychange', () => {
-				if (document.visibilityState === 'visible') registration.update().catch(() => {})
-			})
-		},
-		cached() {
-			console.log('Content has been cached for offline use.')
-		},
-		updatefound() {
-			console.log('New content is downloading.')
-		},
-		updated(registration) {
-			console.log('New content is available; notify user.')
-			notifyAppUpdate(registration)
-		},
-		offline() {
-			console.log('No internet connection found. App is running in offline mode.')
-		},
-		error(error) {
-			console.error('Error during service worker registration:', error)
-		}
+const registerServiceWorker = async () => {
+	const workbox = new Workbox(`${import.meta.env.BASE_URL}service-worker.js`)
+	let registration = null
+	workbox.addEventListener('waiting', () => notifyAppUpdate(registration))
+
+	registration = await workbox.register()
+	notifyAppUpdate(registration) // downloaded earlier, but not applied
+
+	// An installed app is resumed rather than reopened, so look for updates every time it comes back
+	document.addEventListener('visibilitychange', () => {
+		if (document.visibilityState !== 'visible') return
+		// Workbox reports only the first update found while the app is open
+		notifyAppUpdate(registration)
+		registration.update().catch(() => {}) // offline
 	})
+}
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+	registerServiceWorker().catch((error) => console.error('Error during service worker registration:', error))
 }

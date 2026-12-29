@@ -3,9 +3,13 @@ import { ref } from 'vue'
 export const appUpdateAvailable = ref(false)
 
 let waitingRegistration = null
+let reportedWorker = null
 
+/** Shows the banner once for every new version, so "Later" is not asked again */
 export const notifyAppUpdate = (registration) => {
-	if (!registration?.waiting) return
+	const worker = registration?.waiting
+	if (!worker || worker === reportedWorker) return
+	reportedWorker = worker
 	waitingRegistration = registration
 	appUpdateAvailable.value = true
 }
