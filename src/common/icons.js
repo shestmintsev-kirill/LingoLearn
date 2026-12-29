@@ -19,6 +19,7 @@ export {
 	symRoundedStop as iconStop,
 	symRoundedStyle as iconCards,
 	symRoundedSwapVert as iconSort,
+	symRoundedUndo as iconUndo,
 	symRoundedUpload as iconImport,
 	symRoundedVisibility as iconVisible,
 	symRoundedVisibilityOff as iconHidden,

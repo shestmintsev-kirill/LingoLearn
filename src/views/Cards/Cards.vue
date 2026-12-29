@@ -17,6 +17,15 @@
 				/>
 				<span class="study__counter">{{ sessionProgress.label }}</span>
 			</template>
+			<q-btn
+				v-if="lastAnswer || (sessionProgress.total && !finishedSession)"
+				flat
+				class="icon-btn study__undo"
+				:icon="iconUndo"
+				aria-label="Undo last answer"
+				:disable="!lastAnswer || isAnswering"
+				@click="undoAnswer"
+			/>
 		</header>
 
 		<section
@@ -156,7 +165,7 @@ import helpers from '@/helpers'
 import snackBar from '@/services/snackBar'
 import { buildLearnCards } from '@/helpers/learnQueue'
 import { getSessionProgress, getStudySessionSizePreference, pickSessionCardIds } from '@/helpers/studySession'
-import { iconCheck, iconClose, iconRetry } from '@/common/icons'
+import { iconCheck, iconClose, iconRetry, iconUndo } from '@/common/icons'
 
 const SWIPE_THRESHOLD_PX = 90
 const FLY_OUT_MS = 220
@@ -178,6 +187,10 @@ const finishedSession = ref(null)
 const dragX = ref(0)
 const isDragging = ref(false)
 const isAnswering = ref(false)
+/** State before the last answer, null if there is nothing to undo */
+const lastAnswer = ref(null)
+/** The card returned by undo stays on top of the shuffled queue */
+const returnedCardId = ref(null)
 
 const dueCount = computed(() => cardsStore.getToLearnCards.length)
 
@@ -187,6 +200,7 @@ const learnCards = computed(() =>
 		sessionCardIds: sessionCardIds.value,
 		refreshCardsIds: refreshCardsIds.value,
 		secondStepCardsIds: secondStepCardsIds.value,
+		firstCardId: returnedCardId.value,
 		shuffleArray: helpers.shuffleArray
 	})
 )
@@ -221,11 +235,13 @@ watch(
 	{ immediate: true }
 )
 
+const getStoredCard = (cardId) => cardsStore.getCards.find(({ id }) => id === cardId)
+
 const getCurrentCard = computed(() => {
 	const card = learnCards.value[0]
 	if (!card) return {}
 	// Session queues keep copies of cards, so the level there is outdated after "Again" or a reset
-	const level = cardsStore.getCards.find(({ id }) => id === card.id)?.level ?? card.level
+	const level = getStoredCard(card.id)?.level ?? card.level
 	return { ...card, level, isTranslateShow: currentIsTranslateShow.value }
 })
 
@@ -270,6 +286,7 @@ const startNextSession = () => {
 	secondStepCardsIds.value = []
 	isSecondShowing.value = false
 	finishedSession.value = null
+	lastAnswer.value = null
 	startSession(getSavedSessionSize())
 }
 
@@ -287,7 +304,9 @@ onMounted(() => {
 onBeforeUnmount(() => window.removeEventListener('keydown', keyHandler))
 
 const keyHandler = (event) => {
-	if (isEmptyCards.value || finishedSession.value || document.querySelector('.q-dialog')) return
+	if (document.querySelector('.q-dialog')) return
+	if (event.code === 'KeyZ' && (event.metaKey || event.ctrlKey)) undoAnswer()
+	if (isEmptyCards.value || finishedSession.value) return
 	if (event.key === ' ' && !event.target.closest?.('button')) {
 		event.preventDefault()
 		if (!isSecondShowing.value) cardRef.value.flip()
@@ -315,6 +334,7 @@ const answer = async (direction) => {
 	isAnswering.value = true
 	dragX.value = direction * window.innerWidth * 1.2
 	await new Promise((resolve) => setTimeout(resolve, FLY_OUT_MS))
+	rememberAnswer(direction)
 	if (direction > 0) await completeCard()
 	else refreshCard()
 	isSecondShowing.value = false
@@ -328,6 +348,45 @@ const answer = async (direction) => {
 	})
 }
 
+const rememberAnswer = (direction) => {
+	const { id, level } = getCurrentCard.value
+	const { date, relearn = false } = getStoredCard(id) ?? {}
+	lastAnswer.value = {
+		id,
+		direction,
+		progress: { level, relearn, ...(date && { date }) },
+		refreshCardsIds: [...refreshCardsIds.value],
+		secondStepCardsIds: [...secondStepCardsIds.value]
+	}
+}
+
+/** Brings the last card back with its answer open, so the right button can be pressed at once */
+const undoAnswer = async () => {
+	if (!lastAnswer.value || isAnswering.value) return
+	isAnswering.value = true
+	const { id, direction, progress, ...queues } = lastAnswer.value
+	lastAnswer.value = null
+
+	const stored = getStoredCard(id)
+	const isChanged = stored && (stored.level !== progress.level || stored.date !== progress.date)
+	if (isChanged) await saveUntilDue(id, progress, true)
+
+	refreshCardsIds.value = queues.refreshCardsIds
+	secondStepCardsIds.value = queues.secondStepCardsIds
+	returnedCardId.value = id
+	finishedSession.value = null
+	isSecondShowing.value = true
+
+	// The card comes back from the side it flew to
+	isDragging.value = true
+	dragX.value = direction * window.innerWidth * 1.2
+	await nextTick()
+	cardRef.value?.$el.getBoundingClientRect() // applies the start position before the transition
+	isDragging.value = false
+	dragX.value = 0
+	isAnswering.value = false
+}
+
 const saveCard = async (id, body) => {
 	try {
 		await cardsStore.updateCard(id, body)
@@ -337,21 +396,23 @@ const saveCard = async (id, body) => {
 	}
 }
 
+/** Firestore applies the change locally at once, so there is no need to wait for the server */
+const saveUntilDue = (id, body, isDue) => {
+	const isCardDue = () => cardsStore.getToLearnCards.some((card) => card.id === id)
+	return Promise.race([saveCard(id, body), until(isCardDue).toBe(isDue)])
+}
+
 const completeCard = async () => {
 	const completed = { ...getCurrentCard.value }
+	returnedCardId.value = null
 
-	const { cardInSecondStep } = setCardToSecondStep(getCurrentCard.value)
+	const { cardInSecondStep } = setCardToSecondStep(completed)
 	refreshCardsIds.value = refreshCardsIds.value.filter((card) => card.id !== completed.id)
 
 	if (!cardInSecondStep) {
 		secondStepCardsIds.value = secondStepCardsIds.value.filter((card) => card.id !== completed.id)
-		const saving = saveCard(completed.id, {
-			level: completed.level + 1,
-			date: new Date().toISOString()
-		})
-		// Firestore applies the change locally at once, so there is no need to wait for the server
-		const isDue = () => cardsStore.getToLearnCards.some((card) => card.id === completed.id)
-		await Promise.race([saving, until(isDue).toBe(false)])
+		const progress = { level: completed.level + 1, date: new Date().toISOString(), relearn: Boolean(completed.isForgotten) }
+		await saveUntilDue(completed.id, progress, false)
 	}
 
 	if (!learnCards.value.length) return
@@ -368,7 +429,8 @@ const setCardToSecondStep = (card) => {
 	return { cardInSecondStep: false }
 }
 const refreshCard = () => {
-	const refreshed = { ...getCurrentCard.value }
+	const refreshed = { ...getCurrentCard.value, isForgotten: true }
+	returnedCardId.value = null
 
 	if (!cardIsExistInRefreshCards(refreshed.id)) {
 		const level = refreshed.level > 1 ? refreshed.level - 1 : 1
@@ -389,6 +451,7 @@ const cardClickHandler = (currentStateOfCard) => {
 }
 const cardEditHandler = (updCard) => {
 	const { word, translate, example } = updCard
+	lastAnswer.value = null // it holds the old text
 	const updFn = (card) => {
 		if (card.id === updCard.id) return { ...card, word, translate, example }
 		return card
@@ -398,6 +461,7 @@ const cardEditHandler = (updCard) => {
 	snackBar.success('Card saved')
 }
 const cardDeleteHandler = (cardId) => {
+	lastAnswer.value = null // it may hold the deleted card
 	const restSessionIds = sessionCardIds.value.filter((id) => id !== cardId)
 	// An empty session means "all due cards", so keep the last id and let the session complete
 	if (restSessionIds.length) sessionCardIds.value = restSessionIds
@@ -439,6 +503,10 @@ const cardIsExistInRefreshCards = (id) => refreshCardsIds.value.map((card) => ca
 	&__progress {
 		flex: 1;
 		color: var(--c-learned-fill);
+	}
+
+	&__undo {
+		margin-left: auto;
 	}
 
 	&__counter {

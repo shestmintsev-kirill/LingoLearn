@@ -10,8 +10,12 @@ export const rulesByLevel = [
 	{ level: 7, interval: 10 },
 	{ level: 8, interval: 15 },
 	{ level: 9, interval: 20 },
-	{ level: 10, interval: 25 }
+	{ level: 10, interval: 25 },
+	{ level: 11, interval: 30 }
 ]
+
+/** A card forgotten in its last session comes back this soon, whatever its level is */
+const RELEARN_INTERVAL = 1
 
 export const levelLines = {
 	toLearn: 1,
@@ -22,7 +26,8 @@ export const levelLines = {
 export const calculateIntervals = (card, now = new Date()) => {
 	const lvl = +card.level
 	const realInterval = helpers.getDateTimeBetween(card.date, now)
-	const intervalForLevel = rulesByLevel.find((rule) => rule.level === lvl) || { interval: (lvl - 10) * 20 }
+	const { interval } = rulesByLevel.find((rule) => rule.level === lvl) ?? { interval: (lvl - 10) * 20 }
+	const intervalForLevel = { interval: card.relearn ? Math.min(interval, RELEARN_INTERVAL) : interval }
 	return { lvl, realInterval, intervalForLevel }
 }
 

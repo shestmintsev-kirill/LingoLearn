@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals'
-import { calculateIntervals, formatTimeLeft, getLevelState, getTimeUntilDue } from '@/helpers/cardIntervals'
+import { calculateIntervals, formatTimeLeft, getLevelState, getTimeUntilDue, rulesByLevel } from '@/helpers/cardIntervals'
 
 describe('calculateIntervals', () => {
 	it('uses zero-day interval for level 1', () => {
@@ -20,6 +20,17 @@ describe('calculateIntervals', () => {
 			now
 		)
 		expect(result.intervalForLevel.interval).toBe(40)
+	})
+
+	it('never shortens the interval as the level grows', () => {
+		const getInterval = (level) => calculateIntervals({ level, date: '2026-01-01' }).intervalForLevel.interval
+		const intervals = Array.from({ length: rulesByLevel.length + 5 }, (_, i) => getInterval(i + 1))
+		expect(intervals).toEqual([...new Set(intervals)].sort((a, b) => a - b))
+	})
+
+	it('brings a forgotten card back in a day at any level', () => {
+		const getInterval = (level) => calculateIntervals({ level, date: '2026-01-01', relearn: true }).intervalForLevel.interval
+		expect([1, 2, 10, 15].map(getInterval)).toEqual([0, 1, 1, 1])
 	})
 })
 describe('time until due', () => {

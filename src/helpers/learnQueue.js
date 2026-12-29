@@ -5,6 +5,7 @@ export const buildLearnCards = ({
 	sessionCardIds = [],
 	refreshCardsIds = [],
 	secondStepCardsIds = [],
+	firstCardId = null,
 	shuffleArray
 }) => {
 	const pool = sessionCardIds.length ? filterCardsBySession(toLearn, sessionCardIds) : toLearn
@@ -14,7 +15,9 @@ export const buildLearnCards = ({
 	const sessionRefresh = filterCardsBySession(refreshCardsIds, sessionCardIds)
 	const sessionSecond = filterCardsBySession(secondStepCardsIds, sessionCardIds)
 	const lastShuffleCards = shuffleArray([...sessionRefresh, ...sessionSecond])
-	return [...mainCardsStack, ...lastShuffleCards]
+	const queue = [...mainCardsStack, ...lastShuffleCards]
+	const firstCard = firstCardId && queue.find((card) => card.id === firstCardId)
+	return firstCard ? [firstCard, ...queue.filter((card) => card !== firstCard)] : queue
 }
 
 export const getLearnTabBadgeCount = ({ toLearn, stored, shuffleArray }) => {

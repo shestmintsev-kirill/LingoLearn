@@ -31,6 +31,14 @@ describe('learnQueue', () => {
 		expect(result.map((c) => c.id)).toEqual(['a', 'b'])
 	})
 
+	it('buildLearnCards puts the requested card first wherever it is', () => {
+		const getIds = (firstCardId) =>
+			buildLearnCards({ toLearn, refreshCardsIds: [{ id: 'b' }], firstCardId, shuffleArray: identityShuffle }).map((c) => c.id)
+		expect(getIds('b')).toEqual(['b', 'a', 'c'])
+		expect(getIds('c')).toEqual(['c', 'a', 'b'])
+		expect(getIds('missing')).toEqual(['a', 'c', 'b'])
+	})
+
 	it('buildLearnCards appends refresh and second step queues', () => {
 		const result = buildLearnCards({
 			toLearn,
