@@ -13,6 +13,21 @@ body {
 	-webkit-tap-highlight-color: transparent;
 }
 
+// iOS 26 blurs the top of an installed app unless a fixed, full width element with a background touches the edge.
+// It must be higher than 10px. The background is declared but not painted, so nothing is covered
+.top-edge {
+	position: fixed;
+	top: 0;
+	right: 0;
+	left: 0;
+	z-index: 9999;
+	height: 12px;
+	background-color: var(--c-page);
+	-webkit-background-clip: text;
+	background-clip: text;
+	pointer-events: none;
+}
+
 .q-layout {
 	height: 100dvh;
 	height: 100svh;
