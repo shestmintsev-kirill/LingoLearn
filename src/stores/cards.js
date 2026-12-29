@@ -1,6 +1,6 @@
 import { db } from '@/plugins/firebase'
 import { userCardDoc, userCardsCollection } from '@/helpers/firestoreUser'
-import { addDoc, deleteDoc, doc, onSnapshot, updateDoc, writeBatch } from 'firebase/firestore'
+import { addDoc, deleteDoc, doc, updateDoc, writeBatch } from 'firebase/firestore'
 import { defineStore, storeToRefs } from 'pinia'
 import { useQuasar } from 'quasar'
 import { computed, ref, watch } from 'vue'
@@ -11,6 +11,7 @@ import AddingCardDialog from '@/components/CardDialog/CardDialog.vue'
 import BulkImportDialog from '@/components/BulkImportDialog/BulkImportDialog.vue'
 import $snackBar from '@/services/snackBar'
 import helpers from '@/helpers'
+import { subscribe } from '@/helpers/liveData'
 import { applyWrite } from '@/helpers/offline'
 import { getCardState, getNewProgress, orderForStudy } from '@/helpers/cardSchedule'
 import { pickSessionCardIds } from '@/helpers/studySession'
@@ -33,6 +34,8 @@ export const useCardsStore = defineStore('cards', () => {
 	const allCards = ref([])
 	const cards = computed(() => getProfileCards(profilesStore.activeProfileId))
 	const isLoaded = ref(false)
+	/** There is nothing to show: an error came before the first cards */
+	const isLoadFailed = ref(false)
 	let unsubscribeCards = null
 
 	// Cards become due as time passes, and an installed app may stay open for days
@@ -50,10 +53,12 @@ export const useCardsStore = defineStore('cards', () => {
 		unsubscribeCards = null
 		allCards.value = []
 		isLoaded.value = false
+		isLoadFailed.value = false
 
 		if (!uid) return
 
-		unsubscribeCards = onSnapshot(
+		let isErrorShown = false
+		unsubscribeCards = subscribe(
 			userCardsCollection(uid),
 			(snapshot) => {
 				allCards.value = snapshot.docs.map((docSnap) => ({
@@ -61,14 +66,18 @@ export const useCardsStore = defineStore('cards', () => {
 					...docSnap.data()
 				}))
 				isLoaded.value = true
+				isLoadFailed.value = false
+				if (!snapshot.metadata.fromCache) isErrorShown = false
 			},
-			(error) => {
-				console.warn(error)
-				$snackBar.error('Failed to load cards')
-				isLoaded.value = true
+			() => {
+				// Not "loaded": the account would look empty
+				isLoadFailed.value = !isLoaded.value
+				if (isLoaded.value && !isErrorShown) $snackBar.warning('Cards are not syncing, trying again')
+				isErrorShown = true
 			}
 		)
 	}
+	const reloadCards = () => bindCardsCollection(user.value?.uid)
 
 	watch(
 		() => user.value?.uid,
@@ -220,6 +229,8 @@ export const useCardsStore = defineStore('cards', () => {
 		deleteCard,
 		refreshCard,
 		isLoaded,
+		isLoadFailed,
+		reloadCards,
 		pickSession,
 		now,
 		getCards,

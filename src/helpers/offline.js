@@ -33,7 +33,7 @@ export const applyWrite = async (writing) => {
 /** Fresh document if the server answers in time, otherwise the copy saved on the device */
 export const loadDoc = async (ref) => {
 	const loading = getDoc(ref)
-	loading.catch(() => {})
-	const fresh = await withTimeout(loading, navigator.onLine ? SERVER_WAIT_MS : 0, null)
+	const answer = loading.catch(() => null) // refused: the saved copy is still better than nothing
+	const fresh = await withTimeout(answer, navigator.onLine ? SERVER_WAIT_MS : 0, null)
 	return fresh ?? getDocFromCache(ref).catch(() => loading)
 }

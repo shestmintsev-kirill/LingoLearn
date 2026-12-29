@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/dom'
 import { describe, expect, it } from 'vitest'
-import { button, click, confirmIn, dialog, listCards, makeProfile, openApp, openTab, readSettings, seedAccount } from '../support/app'
+import { button, click, confirmIn, dialog, listCards, makeProfile, openApp, openTab, readSettings, seedAccount, settingsPath } from '../support/app'
+import { fakeDb } from '../support/fakeFirestore'
 
 const profiles = {
 	default: makeProfile(),
@@ -78,6 +79,50 @@ describe('profiles', () => {
 		const { user } = await openApp()
 		const form = await openProfile(user, 'English')
 		expect(form.queryByRole('button', { name: 'Delete' })).toBeNull()
+	})
+})
+
+describe('changes from another device', () => {
+	const changeSettings = (patch) => fakeDb.seed({ [settingsPath]: { ...readSettings(), ...patch } })
+
+	it('a new profile takes its cards out of the first one, the open profile stays', async () => {
+		seedAccount({ cards })
+		const { user } = await openApp()
+		await screen.findByText('3 total') // the Italian profile is not known yet
+
+		changeSettings({ profiles, activeProfileId: 'italian' })
+		await screen.findByText('2 total')
+		await openMenu(user)
+		await user.click(screen.getByText('Italian'))
+		await screen.findByText('1 total')
+	})
+
+	it('settings of the open profile are not overwritten by the old ones', async () => {
+		seedAccount({ cards, profiles })
+		const { user } = await openApp()
+		await openTab(user, 'Settings')
+		await screen.findByRole('switch', { name: /Shuffle sides/ })
+
+		changeSettings({ profiles: { ...profiles, default: makeProfile({ withShuffle: true }) } })
+		await waitFor(() => expect(screen.getByRole('switch', { name: /Shuffle sides/ }).getAttribute('aria-checked')).toBe('true'))
+		await new Promise((resolve) => setTimeout(resolve, 900)) // applied settings are not saved at first
+		await user.click(screen.getByRole('switch', { name: /examples/i }))
+
+		await waitFor(() => expect(readSettings().profiles.default.showExamples).toBe(false))
+		expect(readSettings().profiles.default.withShuffle).toBe(true)
+	})
+
+	it('a session of a deleted profile is closed and does not touch the other profile', async () => {
+		seedAccount({ cards, profiles, activeProfileId: 'italian' })
+		const { user } = await openApp()
+		await click(user, 'Start')
+		await button('Close session')
+
+		changeSettings({ profiles: { default: profiles.default }, activeProfileId: 'default' })
+		await screen.findByText('This profile was deleted on another device')
+		await button('Start') // not "Continue"
+		await screen.findByText('3 total')
+		expect(Object.keys(localStorage).filter((key) => key === 'processedCards_u1')).toEqual([])
 	})
 })
 

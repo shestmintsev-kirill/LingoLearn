@@ -11,6 +11,7 @@ let listeners
 let isOnline
 let waitingForServer
 let isTerminated
+let deniedPaths
 let lastId = 0
 
 const isPlainObject = (value) => value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype
@@ -33,11 +34,12 @@ const mergeInto = (target, patch) => {
 const makeSnapshot = (path) => ({
 	id: path.split('/').at(-1),
 	exists: () => docs.has(path),
-	data: () => clone(docs.get(path))
+	data: () => clone(docs.get(path)),
+	metadata: { fromCache: !isOnline }
 })
 const makeQuerySnapshot = ({ path }) => {
 	const found = [...docs.keys()].filter((key) => key.slice(0, key.lastIndexOf('/')) === path).map(makeSnapshot)
-	return { docs: found, size: found.length, empty: !found.length }
+	return { docs: found, size: found.length, empty: !found.length, metadata: { fromCache: !isOnline } }
 }
 
 const notify = () => listeners.forEach((listener) => listener())
@@ -46,6 +48,8 @@ const waitForServer = () => (isOnline ? Promise.resolve() : new Promise((resolve
 const assertOnline = () => {
 	if (!isOnline) throw Object.assign(new Error('Failed to get document because the client is offline.'), { code: 'unavailable' })
 }
+
+const makeDeniedError = () => Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' })
 
 const setOperation = ({ path }, data, { merge = false } = {}) => {
 	assertSupported(data)
@@ -113,6 +117,7 @@ export const getDocFromCache = async ({ path }) => {
 }
 export const getDocFromServer = async ({ path }) => {
 	assertOnline()
+	if (deniedPaths.has(path)) throw makeDeniedError()
 	cachedPaths.add(path)
 	return makeSnapshot(path)
 }
@@ -121,8 +126,21 @@ export const getDocsFromServer = async (ref) => {
 	assertOnline()
 	return makeQuerySnapshot(ref)
 }
-export const onSnapshot = (ref, onNext) => {
-	const listener = () => onNext(makeQuerySnapshot(ref))
+export const onSnapshot = (ref, onNext, onError) => {
+	const isDocument = ref.path.split('/').length % 2 === 0
+	let lastSeen = null
+	const listener = () => {
+		if (deniedPaths.has(ref.path)) {
+			listeners.delete(listener) // the real one never comes back after an error either
+			onError?.(makeDeniedError())
+			return
+		}
+		const snapshot = isDocument ? makeSnapshot(ref.path) : makeQuerySnapshot(ref)
+		const seen = JSON.stringify(isDocument ? [snapshot.data()] : snapshot.docs.map((snap) => [snap.id, snap.data()]))
+		if (seen === lastSeen) return
+		lastSeen = seen
+		onNext(snapshot)
+	}
 	listeners.add(listener)
 	queueMicrotask(() => listeners.has(listener) && listener())
 	return () => listeners.delete(listener)
@@ -147,6 +165,7 @@ export const fakeDb = {
 		isOnline = true
 		waitingForServer = []
 		isTerminated = false
+		deniedPaths = new Set()
 	},
 	/** { 'settings/u1': {…} }. isCached: the device has already loaded it before */
 	seed(data, { isCached = true } = {}) {
@@ -163,6 +182,12 @@ export const fakeDb = {
 		docs.delete(path)
 		notify()
 	},
+	/** The server refuses to send this document or collection */
+	deny(path) {
+		deniedPaths.add(path)
+		notify()
+	},
+	allow: (path) => deniedPaths.delete(path),
 	isCached: (path) => cachedPaths.has(path),
 	setOnline(value) {
 		isOnline = value

@@ -141,6 +141,29 @@ export const useSpeakStore = defineStore('speak', () => {
 		{ flush: 'sync' }
 	)
 
+	const getSettingsKey = ({ pitch, rate, lang, withShuffle, showExamples, currentVoice }) =>
+		JSON.stringify([pitch, rate, lang, withShuffle, showExamples, currentVoice?.label ?? null])
+
+	// Settings of the open profile changed on another device. Without this the next save here would bring the old ones back
+	watch(
+		() => profilesStore.activeProfile,
+		(profile, prevProfile) => {
+			if (!profile || profile.id !== prevProfile?.id || saveSettingsTimer) return
+			const saved = getSettingsKey(profile)
+			if (saved === getSettingsKey(prevProfile)) return
+			const current = getSettingsKey({
+				pitch: pitch.value,
+				rate: rate.value,
+				lang: currentLanguage.value,
+				withShuffle: withShuffle.value,
+				showExamples: showExamples.value,
+				currentVoice: currentVoice.value
+			})
+			if (saved !== current) applyProfileSettings(profile)
+		},
+		{ flush: 'sync' }
+	)
+
 	const scheduleSaveUserSettings = () => {
 		if (isRestoringSettings.value || !settingsHydrated.value) return
 		clearTimeout(saveSettingsTimer)

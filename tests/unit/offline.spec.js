@@ -44,6 +44,12 @@ describe('loadDoc', () => {
 		expect((await loading).data()).toEqual({ lang: 'it' })
 	})
 
+	it('returns the copy from the device when the server refuses', async () => {
+		fakeDb.seed({ 'settings/u1': { lang: 'it' } })
+		fakeDb.deny('settings/u1')
+		expect((await loadDoc(ref)).data()).toEqual({ lang: 'it' })
+	})
+
 	it('fails when there is no copy either, rather than returning an empty document', async () => {
 		setOnLine(false)
 		fakeDb.setOnline(false)

@@ -9,7 +9,7 @@
 				class="app-spinner-page"
 			>
 				<div
-					v-if="loadError"
+					v-if="loadError || cardsStore.isLoadFailed"
 					class="shell__error"
 				>
 					<h1 class="app-title">Could not load your cards</h1>
@@ -19,7 +19,7 @@
 						color="primary"
 						class="btn-large q-px-lg"
 						label="Try again"
-						@click="load"
+						@click="retry"
 					/>
 				</div>
 				<q-spinner
@@ -83,6 +83,7 @@ import { useTabsStore } from '@/stores/tabs'
 import { useCardsStore } from '@/stores/cards'
 import { useAuthStore } from '@/stores/auth'
 import { useProfilesStore } from '@/stores/profiles'
+import snackBar from '@/services/snackBar'
 import { iconCards, iconLearn, iconSettings } from '@/common/icons'
 import Home from '@/views/Home/Home.vue'
 import Library from '@/views/Library/Library.vue'
@@ -131,6 +132,22 @@ const load = async () => {
 	// Asks the browser not to evict the saved cards when the device runs low on space
 	navigator.storage?.persist?.().catch(() => {})
 }
+
+const retry = () => {
+	if (cardsStore.isLoadFailed) cardsStore.reloadCards()
+	load()
+}
+
+// Profiles are not switched during a session, so this one was deleted on another device
+watch(
+	() => profilesStore.activeProfileId,
+	(id, prevId) => {
+		if (!prevId || tabsStore.tab !== 'Cards') return
+		tabsStore.setTab('Home')
+		snackBar.warning('This profile was deleted on another device')
+	},
+	{ flush: 'sync' }
+)
 
 onMounted(load)
 </script>

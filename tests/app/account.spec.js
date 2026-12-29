@@ -134,3 +134,33 @@ describe('logout', () => {
 		expect(fakeDb.isCached(`${cardsPath}/dog`)).toBe(true)
 	})
 })
+
+describe('when the server refuses to send the cards', () => {
+	it('the account does not look empty and can be loaded again', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {})
+		seedAccount({ cards: { dog: {} } })
+		fakeDb.deny(cardsPath)
+		const { user } = await openApp()
+		await screen.findByText('Could not load your cards')
+		expect(screen.queryByRole('navigation')).toBeNull()
+
+		fakeDb.allow(cardsPath)
+		await click(user, 'Try again')
+		await screen.findByText('1 total')
+	})
+
+	it('the shown cards stay and new changes come by themselves later', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {})
+		seedAccount({ cards: { dog: {} } })
+		await openApp()
+		await screen.findByText('1 total')
+
+		fakeDb.deny(cardsPath)
+		await screen.findByText('Cards are not syncing, trying again')
+		await screen.findByText('1 total')
+
+		fakeDb.allow(cardsPath)
+		fakeDb.seed({ [`${cardsPath}/cat`]: { word: 'cat', translate: 'кот', level: 1 } })
+		await screen.findByText('2 total')
+	})
+})
