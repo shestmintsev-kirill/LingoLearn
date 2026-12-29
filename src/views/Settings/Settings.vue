@@ -45,7 +45,7 @@
 			>
 				<span>How to study</span>
 				<span class="settings__row-value">
-					{{ getStudyModeLabel(speakStore.studyMode) }}
+					{{ getStudyModeLabel(settingsStore.studyMode) }}
 					<q-icon
 						:name="iconExpandMore"
 						size="20px"
@@ -54,14 +54,14 @@
 			</button>
 			<StudyModeSheet ref="modeSheetRef" />
 			<q-toggle
-				v-model="speakStore.showExamples"
+				v-model="settingsStore.showExamples"
 				class="settings__toggle"
 				color="primary"
 				label="Show examples"
 				left-label
 			/>
 			<q-toggle
-				v-model="speakStore.autoPlay"
+				v-model="settingsStore.autoPlay"
 				class="settings__toggle"
 				color="primary"
 				label="Read words aloud"
@@ -89,10 +89,10 @@
 			<div>
 				<div class="settings__slider-label">
 					<span>Speed</span>
-					<span>{{ speakStore.rate }}×</span>
+					<span>{{ settingsStore.rate }}×</span>
 				</div>
 				<q-slider
-					v-model="speakStore.rate"
+					v-model="settingsStore.rate"
 					:min="0.5"
 					:max="2"
 					:step="0.1"
@@ -102,12 +102,12 @@
 			<div>
 				<div class="settings__slider-label">
 					<span>Pitch</span>
-					<span>{{ speakStore.pitch }}</span>
+					<span>{{ settingsStore.pitch }}</span>
 				</div>
 				<q-slider
-					v-model="speakStore.pitch"
+					v-model="settingsStore.pitch"
 					:min="0"
-					:max="3"
+					:max="MAX_PITCH"
 					:step="0.1"
 					aria-label="Pitch"
 				/>
@@ -175,14 +175,17 @@
 
 <script setup>
 import { useSpeakStore } from '@/stores/speak'
+import { useSettingsStore } from '@/stores/settings'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { useCardsStore } from '@/stores/cards'
 import { useProfilesStore } from '@/stores/profiles'
-import { useQuasar } from 'quasar'
 import { computed, ref, watch } from 'vue'
 import snackBar from '@/services/snackBar'
-import helpers from '@/helpers'
+import { MAX_PITCH } from '@/helpers/profiles'
+import { dropSession } from '@/helpers/savedSession'
+import { countCards } from '@/helpers/text'
+import { confirm } from '@/services/confirm'
 import { buildCardsExport, getExportFileName } from '@/helpers/cardExport'
 import { saveFile } from '@/services/saveFile'
 import { languages } from '@/common/languages'
@@ -199,11 +202,11 @@ const initialTexts = {
 }
 
 const speakStore = useSpeakStore()
+const settingsStore = useSettingsStore()
 const authStore = useAuthStore()
 const appStore = useAppStore()
 const cardsStore = useCardsStore()
 const profilesStore = useProfilesStore()
-const $q = useQuasar()
 
 const modeSheetRef = ref(null)
 const theme = ref(getSavedTheme())
@@ -215,7 +218,7 @@ const exportCards = async () => {
 	const content = JSON.stringify(buildCardsExport(allCards, profilesStore.profiles), null, 2)
 	const file = new File([content], getExportFileName(), { type: 'application/json' })
 	const result = await saveFile(file, { preferShare: appStore.isMobileDevice })
-	if (result !== 'cancelled') snackBar.success(`Exported ${allCards.length} ${allCards.length === 1 ? 'card' : 'cards'}`)
+	if (result !== 'cancelled') snackBar.success(`Exported ${countCards(allCards.length)}`)
 }
 
 const reloadApp = () => {
@@ -229,31 +232,19 @@ watch(
 	}
 )
 
-const confirmCleanState = () => {
-	$q.dialog({
+const confirmCleanState = async () => {
+	const isConfirmed = await confirm({
 		title: 'Drop unfinished session?',
 		message: 'The session saved on this device will start over. Card levels stay as they are.',
-		cancel: { flat: true, label: 'Cancel' },
-		persistent: true,
-		ok: { unelevated: true, color: 'negative', label: 'Drop' }
-	}).onOk(() => {
-		helpers.userLSStorageCards('delete')
-		snackBar.success('Session dropped')
+		ok: 'Drop'
 	})
+	if (!isConfirmed) return
+	dropSession()
+	snackBar.success('Session dropped')
 }
 
-const logout = () => {
-	$q.dialog({
-		title: 'Log out?',
-		cancel: { flat: true, label: 'Cancel' },
-		ok: { unelevated: true, color: 'primary', label: 'Log out' },
-		persistent: true
-	})
-		.onOk(async () => {
-			await authStore.logout()
-		})
-		.onCancel(() => {})
-		.onDismiss(() => {})
+const logout = async () => {
+	if (await confirm({ title: 'Log out?', ok: 'Log out', color: 'primary' })) await authStore.logout()
 }
 </script>
 

@@ -62,7 +62,7 @@
 				>
 					<span class="hero__option-name">How to study</span>
 					<span class="hero__option-value">
-						{{ getStudyModeLabel(speakStore.studyMode) }}
+						{{ getStudyModeLabel(settingsStore.studyMode) }}
 						<q-icon
 							:name="iconExpandMore"
 							size="20px"
@@ -107,13 +107,13 @@
 				unelevated
 				class="hero__start btn-large"
 				label="Add card"
-				@click="cardsStore.showAddingCardDialog()"
+				@click="addCard()"
 			/>
 			<q-btn
 				flat
 				class="hero__import btn-large"
 				label="Import"
-				@click="cardsStore.showBulkImportDialog()"
+				@click="importCards()"
 			/>
 		</div>
 
@@ -130,9 +130,11 @@
 
 <script setup>
 import { computed, ref } from 'vue'
+import { useCardDialogs } from '@/composables/useCardDialogs'
+import { countCards } from '@/helpers/text'
 import { useCardsStore } from '@/stores/cards'
 import { useProfilesStore } from '@/stores/profiles'
-import { useSpeakStore } from '@/stores/speak'
+import { useSettingsStore } from '@/stores/settings'
 import { useTopicsStore } from '@/stores/topics'
 import { formatTimeLeft, getTimeUntilDue } from '@/helpers/cardSchedule'
 import { getStudyModeLabel } from '@/common/studyModes'
@@ -149,9 +151,10 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue', 'start', 'continue'])
 
+const { addCard, importCards } = useCardDialogs()
 const cardsStore = useCardsStore()
 const profilesStore = useProfilesStore()
-const speakStore = useSpeakStore()
+const settingsStore = useSettingsStore()
 const topicsStore = useTopicsStore()
 
 const sizeSheetRef = ref(null)
@@ -166,7 +169,7 @@ const hasCards = computed(() => cardsStore.getCards.length > 0)
 const langCode = computed(() => profilesStore.activeProfile?.lang.toUpperCase())
 const sizeLabel = computed(() => {
 	if (props.modelValue === 'all') return 'All cards'
-	return props.modelValue === 1 ? '1 card' : `${props.modelValue} cards`
+	return countCards(props.modelValue)
 })
 
 const continueLabel = computed(() => {

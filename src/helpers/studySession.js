@@ -77,6 +77,6 @@ export const getSessionProgress = (sessionCardIds, learnCards) => {
 export const hasUnfinishedSession = (stored) => {
 	if (!stored) return false
 	if (stored.sessionCardIds?.length) return true
-	const hasQueues = (stored.refreshCardsIds?.length ?? 0) > 0 || (stored.secondStepCardsIds?.length ?? 0) > 0
+	const hasQueues = (stored.forgottenCards?.length ?? 0) > 0 || (stored.secondStepCards?.length ?? 0) > 0
 	return hasQueues
 }

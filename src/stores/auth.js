@@ -22,6 +22,7 @@ import {
 	terminate,
 	waitForPendingWrites
 } from 'firebase/firestore'
+import { removeWordsFromSessions } from '@/helpers/savedSession'
 import { withTimeout } from '@/helpers/offline'
 import { defineStore } from 'pinia'
 import { useCurrentUser, useFirebaseAuth } from 'vuefire'
@@ -94,6 +95,7 @@ export const useAuthStore = defineStore('auth', () => {
 	}
 	const logout = async () => {
 		try {
+			removeWordsFromSessions(user.value.uid)
 			await clearLocalData().catch(console.warn)
 			await signOut(auth)
 			location.reload()

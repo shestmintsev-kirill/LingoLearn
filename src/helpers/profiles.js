@@ -14,8 +14,13 @@ export const defaultProfileSettings = {
 	showExamples: true
 }
 
-const pickProfileSettings = (source = {}) =>
-	Object.fromEntries(Object.entries(defaultProfileSettings).map(([key, value]) => [key, source[key] ?? value]))
+/** The limit of browsers. Older versions let choose more */
+export const MAX_PITCH = 2
+
+export const pickProfileSettings = (source = {}) => {
+	const settings = Object.fromEntries(Object.entries(defaultProfileSettings).map(([key, value]) => [key, source[key] ?? value]))
+	return { ...settings, pitch: Math.min(settings.pitch, MAX_PITCH) }
+}
 
 /** Turns account-wide settings saved before profiles existed into the first profile */
 export const buildDefaultProfile = (settings = {}) => {

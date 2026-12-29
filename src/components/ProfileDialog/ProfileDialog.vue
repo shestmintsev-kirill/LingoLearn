@@ -60,12 +60,13 @@
 </template>
 
 <script setup>
-import { useDialogPluginComponent, useQuasar } from 'quasar'
+import { useDialogPluginComponent } from 'quasar'
 import { ref } from 'vue'
 import { useCardsStore } from '@/stores/cards'
 import { useProfilesStore } from '@/stores/profiles'
 import { useSpeakStore } from '@/stores/speak'
 import { languages } from '@/common/languages'
+import { confirm } from '@/services/confirm'
 import { reportError } from '@/services/errorReport'
 import snackBar from '@/services/snackBar'
 
@@ -74,7 +75,6 @@ const props = defineProps({
 	profile: { type: [Object, null], default: null }
 })
 
-const $q = useQuasar()
 const cardsStore = useCardsStore()
 const profilesStore = useProfilesStore()
 const speakStore = useSpeakStore()
@@ -108,27 +108,25 @@ const onSubmit = async () => {
 	}
 }
 
-const confirmDelete = () => {
+const confirmDelete = async () => {
 	const { id, name: profileName } = props.profile
 	const count = cardsStore.getProfileCards(id).length
-	$q.dialog({
+	const isConfirmed = await confirm({
 		title: 'Delete profile?',
 		message: `“${profileName}” and its cards (${count}) will be deleted. This cannot be undone.`,
-		cancel: { flat: true, label: 'Cancel' },
-		persistent: true,
-		ok: { unelevated: true, color: 'negative', label: 'Delete' }
-	}).onOk(async () => {
-		isDeleting.value = true
-		try {
-			await cardsStore.deleteProfile(id)
-			snackBar.success('Profile deleted')
-			onDialogOK()
-		} catch (error) {
-			reportError(error, 'profile.delete')
-			snackBar.error('Something went wrong')
-		} finally {
-			isDeleting.value = false
-		}
+		ok: 'Delete'
 	})
+	if (!isConfirmed) return
+	isDeleting.value = true
+	try {
+		await cardsStore.deleteProfile(id)
+		snackBar.success('Profile deleted')
+		onDialogOK()
+	} catch (error) {
+		reportError(error, 'profile.delete')
+		snackBar.error('Something went wrong')
+	} finally {
+		isDeleting.value = false
+	}
 }
 </script>

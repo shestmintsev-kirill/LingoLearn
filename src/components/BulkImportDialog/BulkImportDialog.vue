@@ -176,6 +176,7 @@ import { useDialogPluginComponent } from 'quasar'
 import { computed, ref } from 'vue'
 import { useClipboard } from '@vueuse/core'
 import { reportError } from '@/services/errorReport'
+import { countCards } from '@/helpers/text'
 import { useCardsStore } from '@/stores/cards'
 import { useProfilesStore } from '@/stores/profiles'
 import TopicTags from '@/components/TopicTags/TopicTags.vue'
@@ -198,7 +199,7 @@ const parseError = ref(null)
 const isUploading = ref(false)
 
 const selectedCount = computed(() => items.value.filter((item) => item.selected && item.isValid).length)
-const uploadLabel = computed(() => (selectedCount.value ? `Import ${selectedCount.value} ${selectedCount.value === 1 ? 'card' : 'cards'}` : 'Import'))
+const uploadLabel = computed(() => (selectedCount.value ? `Import ${countCards(selectedCount.value)}` : 'Import'))
 const hasUnselectedNewItems = computed(() =>
 	items.value.some((item) => item.isValid && !item.isDuplicate && !item.selected)
 )
@@ -212,7 +213,7 @@ const previewTitle = computed(() => {
 })
 
 const parseJson = (text) => {
-	const { items: parsedItems, error } = parseBulkWordsJson(text, cardsStore.cards ?? [], profilesStore.activeProfile)
+	const { items: parsedItems, error } = parseBulkWordsJson(text, cardsStore.getCards, profilesStore.activeProfile)
 	items.value = parsedItems
 	parseError.value = error
 }
@@ -260,9 +261,12 @@ const onUpload = async () => {
 	isUploading.value = true
 	try {
 		await cardsStore.bulkAddWords(wordsToUpload)
+		$snackBar.success(`Added ${countCards(wordsToUpload.length)}`)
 		onDialogOK()
-	} catch {
-		// the store has shown the error, the dialog stays open to try again
+	} catch (error) {
+		// The dialog stays open to try again
+		reportError(error, 'cards.import')
+		$snackBar.error('Something went wrong')
 	} finally {
 		isUploading.value = false
 	}

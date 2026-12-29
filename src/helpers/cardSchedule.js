@@ -1,5 +1,6 @@
 import { Rating } from 'ts-fsrs'
 import { FSRS6Model, FSRS6_DEFAULT_WEIGHTS } from 'ts-fsrs/models/fsrs-6'
+import { formatDate } from '@/helpers/date'
 
 /**
  * When to show a card again, by FSRS: https://github.com/open-spaced-repetition/ts-fsrs
@@ -48,12 +49,7 @@ export const getDayStart = (date) => {
 	return day
 }
 
-/** '2026-12-29' by the clock of the device */
-export const getDayKey = (date) => {
-	const day = getDayStart(date)
-	const pad = (number) => String(number).padStart(2, '0')
-	return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`
-}
+export const getDayKey = (date) => formatDate(getDayStart(date))
 
 /** Rounded, because a day lasts 23 or 25 hours when the clocks change */
 const getDaysPassed = (card, now) => Math.max(0, Math.round((getDayStart(now) - getDayStart(toDate(card.date))) / DAY) || 0)

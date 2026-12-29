@@ -11,17 +11,17 @@
 					v-for="mode in studyModes"
 					v-close-popup
 					clickable
-					:active="mode.value === speakStore.studyMode"
-					:aria-current="mode.value === speakStore.studyMode"
+					:active="mode.value === settingsStore.studyMode"
+					:aria-current="mode.value === settingsStore.studyMode"
 					active-class="mode-sheet__active"
-					@click="speakStore.studyMode = mode.value"
+					@click="settingsStore.studyMode = mode.value"
 				>
 					<q-item-section>
 						<q-item-label class="mode-sheet__label">{{ mode.label }}</q-item-label>
 						<q-item-label class="app-muted">{{ mode.hint }}</q-item-label>
 					</q-item-section>
 					<q-item-section
-						v-if="mode.value === speakStore.studyMode"
+						v-if="mode.value === settingsStore.studyMode"
 						side
 					>
 						<q-icon
@@ -39,9 +39,9 @@
 import { ref } from 'vue'
 import { iconCheck } from '@/common/icons'
 import { studyModes } from '@/common/studyModes'
-import { useSpeakStore } from '@/stores/speak'
+import { useSettingsStore } from '@/stores/settings'
 
-const speakStore = useSpeakStore()
+const settingsStore = useSettingsStore()
 
 const isOpen = ref(false)
 

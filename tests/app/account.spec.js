@@ -108,6 +108,18 @@ describe('logout', () => {
 		expect(fakeDb.isCached(`${cardsPath}/dog`)).toBe(false)
 	})
 
+	it('leaves no words in unfinished sessions of any profile, the sessions can be continued', async () => {
+		// As it was saved by the older versions
+		const session = { sessionCardIds: ['dog'], refreshCardsIds: [{ id: 'dog', word: 'secret', isForgotten: true }], secondStepCardsIds: [], topic: '' }
+		localStorage.setItem('processedCards_u1', JSON.stringify(session))
+		localStorage.setItem('processedCards_u1_italian', JSON.stringify(session))
+		seedAccount({ cards: { dog: {} } })
+		await logout()
+		const saved = ['processedCards_u1', 'processedCards_u1_italian'].map((key) => JSON.parse(localStorage.getItem(key)))
+		expect(JSON.stringify(saved)).not.toContain('secret')
+		saved.forEach((item) => expect(item).toMatchObject({ sessionCardIds: ['dog'], refreshCardsIds: [{ id: 'dog', isForgotten: true }] }))
+	})
+
 	it('keeps the cards on the device while there are changes to send', async () => {
 		seedAccount({ cards: { dog: {} } })
 		setConnection(false)

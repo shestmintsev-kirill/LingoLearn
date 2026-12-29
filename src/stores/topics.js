@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import helpers from '@/helpers'
+import { loadSession, saveSession } from '@/helpers/savedSession'
 import {
 	ALL_TOPICS,
 	applySharedTopics,
@@ -70,10 +70,10 @@ export const useTopicsStore = defineStore('topics', () => {
 		if (!target || target === name) return
 
 		const isStudied = studyTopic.value === name
-		const session = helpers.userLSStorageCards('get')
+		const session = loadSession()
 		await cardsStore.updateCards(cards.map((card) => ({ id: card.id, body: { topics: renameCardTopic(card, name, target) } })))
 		if (isStudied) studyTopic.value = target
-		if (session && getTopicKey(session.topic) === getTopicKey(name)) helpers.userLSStorageCards('set', { ...session, topic: target })
+		if (session && getTopicKey(session.topic) === getTopicKey(name)) saveSession({ ...session, topic: target })
 	}
 
 	const removeTopic = (name) =>

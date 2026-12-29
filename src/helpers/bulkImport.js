@@ -1,8 +1,8 @@
+import { getWordKey } from '@/helpers/text'
 import { parseProgress } from '@/helpers/cardSchedule'
 import { listTopics, normalizeTopics } from '@/helpers/topics'
 
 const normalizeString = (value) => (typeof value === 'string' ? value.trim() : '')
-const getWordKey = (word) => normalizeString(word).toLowerCase()
 
 /** Exported files hold every profile, only the cards of the current one are taken */
 const findProfile = (profiles, { name, lang } = {}) =>
@@ -37,7 +37,6 @@ export const parseBulkWordsJson = (rawJson, existingWords = [], activeProfile = 
 		return { items: [], error: 'No cards for this profile' }
 	}
 
-	// Old cards may have spaces around the word
 	const existingSet = new Set(existingWords.map((card) => getWordKey(card.word)).filter(Boolean))
 	const seenInImport = new Set()
 	const knownTopics = listTopics(existingWords).map(({ name }) => name)

@@ -94,6 +94,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { useCardDialogs } from '@/composables/useCardDialogs'
 import { useCardsStore } from '@/stores/cards'
 import SpeakButton from '@/components/SpeakButton/SpeakButton.vue'
 import TopicTags from '@/components/TopicTags/TopicTags.vue'
@@ -108,15 +109,16 @@ const props = defineProps({
 })
 const emit = defineEmits(['hold', 'toggle'])
 
+const { editCard, resetCard, deleteCard } = useCardDialogs()
 const cardsStore = useCardsStore()
 
 const levelState = computed(() => getLevelState(props.card.level))
 const timeLeft = computed(() => getTimeUntilDue(props.card, cardsStore.now))
 
 const actions = [
-	{ label: 'Edit', icon: iconEdit, handler: () => cardsStore.showAddingCardDialog(props.card) },
-	{ label: 'Reset progress', icon: iconReset, handler: () => cardsStore.refreshCard(props.card.id) },
-	{ label: 'Delete', icon: iconDelete, class: 'text-negative', handler: () => cardsStore.deleteCard(props.card.id, true) }
+	{ label: 'Edit', icon: iconEdit, handler: () => editCard(props.card) },
+	{ label: 'Reset progress', icon: iconReset, handler: () => resetCard(props.card.id) },
+	{ label: 'Delete', icon: iconDelete, class: 'text-negative', handler: () => deleteCard(props.card.id) }
 ]
 </script>
 

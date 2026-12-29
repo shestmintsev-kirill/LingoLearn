@@ -5,7 +5,7 @@
 	>
 		<q-card class="app-dialog">
 			<div class="app-dialog__head">
-				<h2 class="app-dialog__title">Topics of {{ cards.length }} {{ cards.length === 1 ? 'card' : 'cards' }}</h2>
+				<h2 class="app-dialog__title">Topics of {{ countCards(cards.length) }}</h2>
 				<q-btn
 					flat
 					class="icon-btn"
@@ -39,6 +39,7 @@
 </template>
 
 <script setup>
+import { countCards } from '@/helpers/text'
 import { useDialogPluginComponent } from 'quasar'
 import { computed, ref } from 'vue'
 import { useTopicsStore } from '@/stores/topics'

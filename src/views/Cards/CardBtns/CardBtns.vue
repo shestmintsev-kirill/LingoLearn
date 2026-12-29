@@ -14,31 +14,21 @@
 </template>
 
 <script setup>
-import { useCardsStore } from '@/stores/cards'
+import { useCardDialogs } from '@/composables/useCardDialogs'
 import { iconDelete, iconEdit, iconReset } from '@/common/icons'
+import snackBar from '@/services/snackBar'
 
-const emit = defineEmits(['editAction', 'deleteAction'])
 const props = defineProps({
-	card: { type: Object, default: () => ({}) },
+	card: { type: Object, required: true },
 	disable: { type: Boolean, default: false }
 })
 
-const cardsStore = useCardsStore()
-
-const deleteHandler = () => {
-	// By the time the callback runs, props.card is already the next card
-	const { id } = props.card
-	cardsStore.deleteCard(id, true, () => emit('deleteAction', id))
-}
+const { editCard, resetCard, deleteCard } = useCardDialogs()
 
 const actions = [
-	{
-		label: 'Edit',
-		icon: iconEdit,
-		handler: () => cardsStore.showAddingCardDialog(props.card, (updated) => emit('editAction', updated))
-	},
-	{ label: 'Reset progress', icon: iconReset, handler: () => cardsStore.refreshCard(props.card.id) },
-	{ label: 'Delete', icon: iconDelete, handler: deleteHandler }
+	{ label: 'Edit', icon: iconEdit, handler: () => editCard(props.card).onOk(() => snackBar.success('Card saved')) },
+	{ label: 'Reset progress', icon: iconReset, handler: () => resetCard(props.card.id) },
+	{ label: 'Delete', icon: iconDelete, handler: () => deleteCard(props.card.id) }
 ]
 </script>
 

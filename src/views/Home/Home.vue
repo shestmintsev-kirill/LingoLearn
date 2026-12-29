@@ -8,7 +8,7 @@
 				class="icon-btn icon-btn--tinted"
 				:icon="iconAdd"
 				aria-label="Add card"
-				@click="cardsStore.showAddingCardDialog()"
+				@click="addCard()"
 			/>
 		</header>
 		<StudyHero
@@ -29,7 +29,7 @@ import { useTabsStore } from '@/stores/tabs'
 import { useAuthStore } from '@/stores/auth'
 import { useProfilesStore } from '@/stores/profiles'
 import { usePracticeStore } from '@/stores/practice'
-import { useSpeakStore } from '@/stores/speak'
+import { useSettingsStore } from '@/stores/settings'
 import { holdKeyboard } from '@/helpers/keyboard'
 import { useLibraryStore } from '@/stores/library'
 import { useTopicsStore } from '@/stores/topics'
@@ -38,7 +38,8 @@ import ProfileSwitcher from '@/components/ProfileSwitcher/ProfileSwitcher.vue'
 import StreakButton from '@/components/StreakButton/StreakButton.vue'
 import StudyHero from '@/components/StudyHero/StudyHero.vue'
 import { iconAdd } from '@/common/icons'
-import helpers from '@/helpers'
+import { useCardDialogs } from '@/composables/useCardDialogs'
+import { loadSession, saveSession } from '@/helpers/savedSession'
 import { buildLearnCards } from '@/helpers/learnQueue'
 import {
 	getSessionProgress,
@@ -48,13 +49,14 @@ import {
 	setStudySessionSizePreference
 } from '@/helpers/studySession'
 
+const { addCard } = useCardDialogs()
 const cardsStore = useCardsStore()
 const tabsStore = useTabsStore()
 const authStore = useAuthStore()
 const profilesStore = useProfilesStore()
 const libraryStore = useLibraryStore()
 const topicsStore = useTopicsStore()
-const speakStore = useSpeakStore()
+const settingsStore = useSettingsStore()
 const practiceStore = usePracticeStore()
 
 const selectedSessionSize = ref(20)
@@ -65,7 +67,7 @@ const dueCount = computed(() => dueCards.value.length)
 const unfinishedSession = computed(() => {
 	const toLearn = cardsStore.getToLearnCards
 	// localStorage is not reactive: read again for every profile and card change
-	const stored = profilesStore.activeProfileId && helpers.userLSStorageCards('get')
+	const stored = profilesStore.activeProfileId && loadSession()
 	if (!toLearn.length || !hasUnfinishedSession(stored)) return null
 
 	const learnCards = buildLearnCards({ ...stored, toLearn, shuffleArray: (cards) => cards })
@@ -96,7 +98,7 @@ const openLibrary = (cardState) => {
 
 const openSession = () => {
 	practiceStore.stop() // may be left from a closed app
-	if (speakStore.studyMode === 'typing') holdKeyboard()
+	if (settingsStore.studyMode === 'typing') holdKeyboard()
 	tabsStore.setTab('Cards')
 }
 
@@ -104,9 +106,7 @@ const startNewSession = () => {
 	if (!dueCount.value) return
 
 	const limit = selectedSessionSize.value === 'all' ? null : selectedSessionSize.value
-	helpers.userLSStorageCards('set', {
-		refreshCardsIds: [],
-		secondStepCardsIds: [],
+	saveSession({
 		sessionCardIds: cardsStore.pickSession(limit, dueCards.value),
 		topic: topicsStore.studyTopic
 	})

@@ -1,3 +1,4 @@
+import { formatDate } from '@/helpers/date'
 import { filterCardsByProfile } from '@/helpers/profiles'
 
 const toExportedCard = ({ word, translate, example = '', ...progress }) => {
@@ -19,7 +20,4 @@ export const buildCardsExport = (cards, profiles, now = new Date()) => ({
 	}))
 })
 
-export const getExportFileName = (now = new Date()) => {
-	const pad = (number) => String(number).padStart(2, '0')
-	return `LingoLearn-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`
-}
+export const getExportFileName = (now = new Date()) => `LingoLearn-${formatDate(now)}.json`

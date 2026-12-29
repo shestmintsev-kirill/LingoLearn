@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/dom'
 import { describe, expect, it } from 'vitest'
-import { button, click, daysAgo, makeProfile, openApp, seedAccount } from '../support/app'
-import { spoken } from '../support/browser'
+import { button, click, daysAgo, makeProfile, openApp, readSettings, seedAccount } from '../support/app'
+import { breakSpeaking, spoken } from '../support/browser'
 
 const profiles = {
 	default: makeProfile({ currentVoice: { label: 'Anna (en-GB)', index: 0 }, rate: 0.7 }),
@@ -27,6 +27,15 @@ describe('reading aloud', () => {
 		await waitFor(() => expect(spoken).toMatchObject([{ text: 'casa', voice: 'Carla' }]))
 	})
 
+	it('keeps the saved voice of another device when something else is changed', async () => {
+		const saved = { label: 'Daniel (en-GB)', index: 3 }
+		seedAccount({ cards: { dog: {} }, profiles: { default: makeProfile({ currentVoice: saved, showExamples: true }) } })
+		const { user } = await openApp({ page: 'Settings' })
+		await user.click(await screen.findByRole('switch', { name: /example/i }))
+		await waitFor(() => expect(readSettings().profiles.default.showExamples).toBe(false))
+		expect(readSettings().profiles.default.currentVoice).toEqual(saved)
+	})
+
 	it('stops at the second press', async () => {
 		seedAccount({ cards: { dog: {} }, profiles })
 		const { user } = await openApp({ page: 'Library' })
@@ -35,6 +44,24 @@ describe('reading aloud', () => {
 		await button('Listen')
 		expect(spoken).toHaveLength(1)
 	})
+})
+
+it('a word can be read again at once after its reading broke off', async () => {
+	seedAccount({ cards: { dog: {} }, profiles })
+	const { user } = await openApp({ page: 'Library' })
+	await listen(user, 'dog')
+	await button('Stop')
+	breakSpeaking()
+	await click(user, 'Listen')
+	await waitFor(() => expect(spoken).toHaveLength(2))
+})
+
+it('the pitch stays within what browsers can do, also when more was saved before', async () => {
+	seedAccount({ cards: { dog: {} }, profiles: { default: makeProfile({ pitch: 3 }) } })
+	await openApp({ page: 'Settings' })
+	const slider = await screen.findByRole('slider', { name: 'Pitch' })
+	expect(slider.getAttribute('aria-valuemax')).toBe('2')
+	expect(slider.getAttribute('aria-valuenow')).toBe('2')
 })
 
 describe('words read by themselves', () => {

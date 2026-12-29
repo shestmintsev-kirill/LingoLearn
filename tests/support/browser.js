@@ -25,6 +25,13 @@ const finish = () => {
 	utterance?.onend?.()
 }
 
+/** The voice breaks off, for example without a connection */
+export const breakSpeaking = () => {
+	const utterance = currentUtterance
+	currentUtterance = null
+	utterance.onerror({ error: 'network' })
+}
+
 window.SpeechSynthesisUtterance = FakeUtterance
 window.speechSynthesis = {
 	getVoices: () => voices,

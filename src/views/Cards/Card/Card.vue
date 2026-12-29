@@ -5,7 +5,7 @@
 		@click="tapHandler"
 	>
 		<div class="study-flashcard__meta">
-			<span>{{ currentStateOfCard === 'word' ? languageLabel : 'Translation' }}</span>
+			<span>{{ shownSide === 'word' ? languageLabel : 'Translation' }}</span>
 			<span>Level {{ card.level }}</span>
 		</div>
 		<div
@@ -26,7 +26,7 @@
 						aria-label="Show the word"
 						@click.stop="toVisible"
 					/>
-					<span :class="{ blur: isBlurCard }">{{ card[currentStateOfCard] }}</span>
+					<span :class="{ blur: isBlurCard }">{{ card[shownSide] }}</span>
 				</div>
 				<TypeAnswer
 					ref="typeAnswerRef"
@@ -47,12 +47,12 @@
 					<span v-if="verdict !== 'right'">You typed: {{ typedText }}</span>
 				</div>
 				<SpeakButton
-					v-if="!!card.word && currentStateOfCard === 'word'"
+					v-if="!!card.word && shownSide === 'word'"
 					:text="card.word"
 					size="lg"
 				/>
 				<div
-					v-if="speakStore.showExamples && !!card.example && currentStateOfCard === 'word'"
+					v-if="settingsStore.showExamples && !!card.example && shownSide === 'word'"
 					class="study-flashcard__example"
 				>
 					<span :class="{ blur: isBlurCard }">{{ card.example }}</span>
@@ -67,6 +67,7 @@
 </template>
 
 <script setup>
+import { useSettingsStore } from '@/stores/settings'
 import { useSpeakStore } from '@/stores/speak'
 import { useProfilesStore } from '@/stores/profiles'
 import { computed, ref, watch } from 'vue'
@@ -86,12 +87,13 @@ const emits = defineEmits(['clickHandler', 'check'])
 const props = defineProps({
 	card: { type: Object, default: () => ({}) },
 	isSecondShowing: { type: Boolean, default: false },
-	cardIsExistInSecondStep: { type: Function, default: () => false },
+	isInSecondStep: { type: Boolean, default: false },
 	/** Of the typed word: 'right' | 'close' | 'synonym' | 'wrong', null if nothing was typed */
 	verdict: { type: [String, null], default: null }
 })
 const typedText = defineModel('typedText', { type: String, default: '' })
 
+const settingsStore = useSettingsStore()
 const speakStore = useSpeakStore()
 const profilesStore = useProfilesStore()
 
@@ -103,29 +105,31 @@ const typeAnswerRef = ref(null)
 const languageLabel = computed(() => getLanguageLabel(profilesStore.activeProfile?.lang))
 
 const isBlurCard = computed(() => {
-	if (speakStore.studyMode !== 'mixed') return false
-	return currentStateOfCard.value === 'word' && props.card?.level > 4 && visibleState.value && !props.isSecondShowing
+	if (settingsStore.studyMode !== 'mixed') return false
+	return shownSide.value === 'word' && props.card?.level > 4 && visibleState.value && !props.isSecondShowing
 })
-const isTyping = computed(() => speakStore.studyMode === 'typing' && !props.isSecondShowing)
-const currentStateOfCard = computed(() => {
-	if (speakStore.studyMode === 'typing') return props.isSecondShowing ? 'word' : 'translate'
-	if (!speakStore.withShuffle) return props.isSecondShowing ? 'translate' : 'word'
-	if (!props.isSecondShowing && !props.cardIsExistInSecondStep(props.card.id)) return props.card.isTranslateShow ? 'translate' : 'word'
-	if (!props.isSecondShowing && props.cardIsExistInSecondStep(props.card.id)) return props.card.firstWasTranslate ? 'word' : 'translate'
-	if (props.isSecondShowing && !props.cardIsExistInSecondStep(props.card.id)) return props.card.isTranslateShow ? 'word' : 'translate'
-	if (props.isSecondShowing && props.cardIsExistInSecondStep(props.card.id)) return props.card.firstWasTranslate ? 'translate' : 'word'
-	return console.warn("Card's state not found")
+const isTyping = computed(() => settingsStore.studyMode === 'typing' && !props.isSecondShowing)
+/** The second time a card starts from the side it ended with */
+const firstSide = computed(() => {
+	if (settingsStore.studyMode === 'typing') return 'translate'
+	if (settingsStore.studyMode === 'word') return 'word'
+	const isTranslateFirst = props.isInSecondStep ? !props.card.firstWasTranslate : props.card.isTranslateShow
+	return isTranslateFirst ? 'translate' : 'word'
+})
+const shownSide = computed(() => {
+	if (!props.isSecondShowing) return firstSide.value
+	return firstSide.value === 'word' ? 'translate' : 'word'
 })
 
 const textSize = computed(() => {
-	const { length } = props.card[currentStateOfCard.value] ?? ''
+	const { length } = props.card[shownSide.value] ?? ''
 	if (length <= 24) return 'lg'
 	return length <= 80 ? 'md' : 'sm'
 })
 
 // The same element is reused for every card and side
 watch(
-	() => [props.card?.id, currentStateOfCard.value],
+	() => [props.card?.id, shownSide.value],
 	([id], [prevId]) => {
 		bodyRef.value?.scrollTo(0, 0)
 		// Not when the side changes back for the next card
@@ -144,7 +148,7 @@ const playTurn = () => {
 
 // A new card that starts with its word. The other side is read when it is opened, see Cards.vue
 watch(
-	() => !props.isSecondShowing && currentStateOfCard.value === 'word' && props.card.id,
+	() => !props.isSecondShowing && shownSide.value === 'word' && props.card.id,
 	(id) => id && speakStore.autoSpeak(props.card.word),
 	{ immediate: true, flush: 'post' }
 )
@@ -156,7 +160,7 @@ const toVisible = () => {
 const tapHandler = () => (isTyping.value ? typeAnswerRef.value.focus() : flip())
 const flip = () => {
 	visibleState.value = true
-	emits('clickHandler', currentStateOfCard.value)
+	emits('clickHandler', shownSide.value)
 }
 
 defineExpose({ flip })

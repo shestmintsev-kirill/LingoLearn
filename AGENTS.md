@@ -19,9 +19,10 @@ Before you call a change done, run the tests, lint and build. Look at visual cha
 
 ## Where things are
 
-- `src/helpers` — logic without UI: `cardSchedule.js` (when a card is due), `learnQueue.js` and `studySession.js` (a session), `profiles.js`, `bulkImport.js` and `cardExport.js`, `offline.js`, `liveData.js` (live updates that survive errors), `topics.js`, `activity.js` (days and the streak), `typedAnswer.js` (checks a typed word), `keyboard.js` (opens it on iOS).
-- `src/stores` — Pinia stores. Only they write to Firestore. `cards.js` keeps all cards of the account and filters them by the active profile.
-- `src/views` — screens. `Layout.vue` switches them by `?page=`, the router has a single route.
+- `src/helpers` — logic without UI: `cardSchedule.js` (when a card is due), `learnQueue.js` and `studySession.js` (a session), `profiles.js`, `bulkImport.js` and `cardExport.js`, `offline.js`, `liveData.js` (live updates that survive errors), `topics.js`, `activity.js` (days and the streak), `typedAnswer.js` (checks a typed word), `keyboard.js` (opens it on iOS), `savedSession.js` (an unfinished session on the device).
+- `src/stores` — Pinia stores. Only they write to Firestore. `cards.js` keeps all cards of the account and filters them by the active profile. `settings.js` holds the settings of the open profile, `speak.js` reads aloud.
+- `src/views` — screens. `Layout.vue` switches them by `?page=`, the router has a single route. A study session is `Cards/useStudySession.js` (the queue, answers, undo) and `Cards/sessionSources.js` (what differs between the usual session and a practice); `Cards.vue` only shows it.
+- `src/composables/useCardDialogs.js` — adding, editing, deleting and resetting a card with its windows and messages. `src/services/confirm.js` — a yes or no question.
 - `src/components` — dialogs and shared parts. `src/common/icons.js` — every icon under its own name.
 - `src/styles/theme.scss` — colors of both themes as CSS variables.
 - `tests/unit` — helpers and services, `tests/app` — the whole app, `tests/rules` — access to Firestore, `tests/support` — replacements for Firebase and the browser.
@@ -35,6 +36,8 @@ Data in Firestore: cards in `users/{uid}/cards/{id}`, profiles and settings in `
 - **Learning rules** (levels, intervals, FSRS settings, what a mistake costs) change only with the owner's consent. It is FSRS-6 on purpose, see the comment in `cardSchedule.js`.
 - **Statistics are only added to**, with `increment`: several devices count the same day. A day starts at 4 am, use `getDayKey`.
 - **Practice of hard cards saves nothing**: no levels, dates or statistics, and an unfinished usual session waits untouched.
+- **A new profile setting** is added to `defaultProfileSettings`, the settings store saves and restores it from there.
+- **No words in `localStorage`**: a saved session holds only ids and marks, see `toQueuedCard`. Its field names are old, saved sessions depend on them.
 - **The app only suggests** whether a typed word is right, the answer is the user's: "Again" or "Got it".
 - **The app works offline.** The promise of a Firestore write waits for the server, offline it never resolves. Wrap writes in `applyWrite` and reads in `loadDoc`. An empty cache is not an empty account.
 - **Listen to Firestore with `subscribe`**, not `onSnapshot`: after an error Firestore drops a listener for good.

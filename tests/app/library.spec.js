@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/dom'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { button, click, confirmIn, daysAgo, dialog, listCards, openApp, readCard, seedAccount } from '../support/app'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { button, cardsPath, click, confirmIn, daysAgo, dialog, listCards, openApp, readCard, seedAccount } from '../support/app'
+import { fakeDb } from '../support/fakeFirestore'
 
 const shownWords = () => [...document.querySelectorAll('.card-item__word')].map((element) => element.textContent)
 const cards = {
@@ -89,6 +90,15 @@ describe('cards list', () => {
 		await openMenu('tree', 'Reset progress')
 		await confirmIn(user, 'Reset')
 		await waitFor(() => expect(readCard('tree')).toMatchObject({ level: 1, stability: null, difficulty: null }))
+	})
+
+	it('tells when the server refuses to reset the progress', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {})
+		fakeDb.deny(`${cardsPath}/tree`)
+		await openMenu('tree', 'Reset progress')
+		await confirmIn(user, 'Reset')
+		await screen.findByText('Something went wrong')
+		expect(readCard('tree').level).toBe(8)
 	})
 
 	it('deletes a card only after a confirmation', async () => {

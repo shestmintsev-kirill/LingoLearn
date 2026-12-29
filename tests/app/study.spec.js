@@ -151,6 +151,48 @@ describe('study session', () => {
 		await screen.findByText('1/2')
 	})
 
+	it('gets shorter when its cards are deleted on another device', async () => {
+		seedAccount({ cards: { dog: due, cat: due, sun: due } })
+		const { user } = await openApp()
+		await start(user)
+		await answer(user, 'Got it')
+		await screen.findByText('0/3')
+		const [, other] = ['dog', 'cat', 'sun'].filter((id) => id !== shownCard())
+		fakeDb.remove(`${cardsPath}/${other}`)
+		await screen.findByText('0/2')
+	})
+
+	it('keeps no words on the device, only what is left to learn', async () => {
+		seedAccount({ cards: { a1: { ...due, word: 'dog', translate: 'собака' }, a2: { ...due, word: 'cat', translate: 'кошка' } } })
+		const { user } = await openApp()
+		await start(user)
+		await answer(user, 'Again')
+		await answer(user, 'Got it')
+		const saved = localStorage.getItem('processedCards_u1')
+		expect(JSON.parse(saved).sessionCardIds).toHaveLength(2)
+		expect(saved).not.toMatch(/dog|cat|собака|кошка/)
+	})
+
+	it('goes back to the start screen when the only card is deleted', async () => {
+		seedAccount({ cards: { dog: due } })
+		const { user } = await openApp()
+		await start(user)
+		await click(user, 'Delete')
+		await confirmIn(user, 'Delete')
+		await screen.findByText('No cards yet')
+	})
+
+	it('completes and does not take other cards when its last one is deleted', async () => {
+		localStorage.setItem('processedCards_u1', JSON.stringify({ sessionCardIds: ['dog'] }))
+		seedAccount({ cards: { dog: due, cat: due } })
+		const { user } = await openApp()
+		await click(user, /^Continue/)
+		await click(user, 'Delete')
+		await confirmIn(user, 'Delete')
+		await screen.findByText('Session complete')
+		await button('Learn more')
+	})
+
 	it('can be done with the keyboard', async () => {
 		seedAccount({ cards: { dog: due } })
 		const { user } = await openApp()
@@ -380,6 +422,19 @@ describe('practice of hard cards', () => {
 		await click(user, 'Practice more')
 		await button('Show answer')
 		expect([first, shownCard()].sort()).toEqual(['cat', 'dog'])
+		await answer(user, 'Got it')
+		await answer(user, 'Got it')
+		await screen.findByText('Practice complete')
+		expect(screen.queryByRole('button', { name: 'Practice more' })).toBeNull()
+	})
+
+	it('does not offer more when the only other card was deleted', async () => {
+		seedAccount({ cards: { dog: hard, cat: hard } })
+		const { user } = await openApp()
+		await openPractice(user, 'Practice 2 cards')
+		await click(user, 'Delete')
+		await confirmIn(user, 'Delete')
+		await screen.findByText('0/1')
 		await answer(user, 'Got it')
 		await answer(user, 'Got it')
 		await screen.findByText('Practice complete')

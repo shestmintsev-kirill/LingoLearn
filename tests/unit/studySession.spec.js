@@ -45,11 +45,11 @@ describe('getSessionProgress', () => {
 
 describe('hasUnfinishedSession', () => {
 	it('is true when sessionCardIds present', () => {
-		expect(hasUnfinishedSession({ sessionCardIds: ['x'], refreshCardsIds: [], secondStepCardsIds: [] })).toBe(true)
+		expect(hasUnfinishedSession({ sessionCardIds: ['x'], forgottenCards: [], secondStepCards: [] })).toBe(true)
 	})
 
 	it('is true for legacy queue-only storage', () => {
-		expect(hasUnfinishedSession({ refreshCardsIds: [{ id: '1' }], secondStepCardsIds: [] })).toBe(true)
+		expect(hasUnfinishedSession({ forgottenCards: [{ id: '1' }], secondStepCards: [] })).toBe(true)
 	})
 
 	it('is false when storage is empty', () => {

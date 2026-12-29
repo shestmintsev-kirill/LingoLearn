@@ -25,7 +25,7 @@
 				>
 					<div class="topics-list__text">
 						<div class="topics-list__name">{{ topic.name }}</div>
-						<div class="app-muted">{{ topic.count }} {{ topic.count === 1 ? 'card' : 'cards' }}</div>
+						<div class="app-muted">{{ countCards(topic.count) }}</div>
 					</div>
 					<q-btn
 						flat
@@ -57,6 +57,8 @@
 import { useDialogPluginComponent, useQuasar } from 'quasar'
 import { useTopicsStore } from '@/stores/topics'
 import { iconClose, iconDelete, iconEdit } from '@/common/icons'
+import { countCards } from '@/helpers/text'
+import { confirm } from '@/services/confirm'
 import { reportError } from '@/services/errorReport'
 import snackBar from '@/services/snackBar'
 
@@ -86,13 +88,14 @@ const rename = (name) => {
 	}).onOk((newName) => run(() => topicsStore.renameTopic(name, newName), 'Topic renamed'))
 }
 
-const remove = ({ name, count }) => {
-	$q.dialog({
+const remove = async ({ name, count }) => {
+	const isConfirmed = await confirm({
 		title: 'Remove topic?',
 		message: `“${name}” will be taken off its cards (${count}). The cards stay.`,
-		cancel: { flat: true, label: 'Cancel' },
-		ok: { unelevated: true, color: 'negative', label: 'Remove' }
-	}).onOk(() => run(() => topicsStore.removeTopic(name), 'Topic removed'))
+		ok: 'Remove',
+		persistent: false
+	})
+	if (isConfirmed) await run(() => topicsStore.removeTopic(name), 'Topic removed')
 }
 </script>
 

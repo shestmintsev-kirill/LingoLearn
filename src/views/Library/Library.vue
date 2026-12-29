@@ -19,14 +19,14 @@
 				class="icon-btn icon-btn--tinted"
 				:icon="iconImport"
 				aria-label="Import cards"
-				@click="cardsStore.showBulkImportDialog()"
+				@click="importCards()"
 			/>
 			<q-btn
 				flat
 				class="icon-btn icon-btn--tinted"
 				:icon="iconAdd"
 				aria-label="Add card"
-				@click="addCard"
+				@click="addToTopic"
 			/>
 		</header>
 
@@ -58,7 +58,7 @@
 		/>
 
 		<div class="library__meta">
-			<span class="library__count app-muted">{{ cardsList.length }} {{ cardsList.length === 1 ? 'card' : 'cards' }}</span>
+			<span class="library__count app-muted">{{ countCards(cardsList.length) }}</span>
 			<q-btn
 				v-if="topicsStore.topics.length"
 				flat
@@ -183,7 +183,7 @@
 				color="primary"
 				class="btn-large q-px-lg"
 				label="Add card"
-				@click="addCard"
+				@click="addToTopic"
 			/>
 		</div>
 
@@ -237,13 +237,15 @@ import { useLibraryStore } from '@/stores/library'
 import { useAuthStore } from '@/stores/auth'
 import { usePracticeStore } from '@/stores/practice'
 import { useProfilesStore } from '@/stores/profiles'
-import { useSpeakStore } from '@/stores/speak'
+import { useSettingsStore } from '@/stores/settings'
 import { useTabsStore } from '@/stores/tabs'
 import { useTopicsStore } from '@/stores/topics'
 import CardsTopicsDialog from '@/components/CardsTopicsDialog/CardsTopicsDialog.vue'
 import TopicsDialog from '@/components/TopicsDialog/TopicsDialog.vue'
 import { ALL_TOPICS, filterCardsByTopic, getTopicKey, listTopics, NO_TOPIC } from '@/helpers/topics'
-import helpers from '@/helpers'
+import { shuffleArray } from '@/helpers/shuffle'
+import { countCards } from '@/helpers/text'
+import { useCardDialogs } from '@/composables/useCardDialogs'
 import { holdKeyboard } from '@/helpers/keyboard'
 import { getStudySessionSizePreference } from '@/helpers/studySession'
 import common from '@/common'
@@ -258,13 +260,14 @@ const sortOptions = [
 	{ label: 'Highest level first', value: 'desc' }
 ]
 
+const { addCard, importCards } = useCardDialogs()
 const cardsStore = useCardsStore()
 const libraryStore = useLibraryStore()
 const profilesStore = useProfilesStore()
 const topicsStore = useTopicsStore()
 const authStore = useAuthStore()
 const practiceStore = usePracticeStore()
-const speakStore = useSpeakStore()
+const settingsStore = useSettingsStore()
 const tabsStore = useTabsStore()
 const $q = useQuasar()
 
@@ -320,7 +323,7 @@ const loadMore = ({ isIntersecting }) => {
 }
 
 // A card added to the shown topic must not disappear from the list
-const addCard = () => cardsStore.showAddingCardDialog(null, undefined, topicsStore.names.includes(topic.value) ? [topic.value] : [])
+const addToTopic = () => addCard(topicsStore.names.includes(topic.value) ? [topic.value] : [])
 
 const isSelecting = ref(false)
 /** Kept while the search and filters change, so cards can be gathered from several searches */
@@ -346,14 +349,13 @@ const toggleAll = () => {
 const canPractice = computed(() => libraryStore.cardState === 'getHardCards' && cardsList.value.length > 0 && !isSelecting.value)
 const practiceLabel = computed(() => {
 	const size = getStudySessionSizePreference(authStore.user?.uid) ?? Infinity
-	const count = Math.min(size, cardsList.value.length)
-	return `Practice ${count} ${count === 1 ? 'card' : 'cards'}`
+	return `Practice ${countCards(Math.min(size, cardsList.value.length))}`
 })
 
 /** Shuffled: nothing changes after a practice, so the same cards would come first every time */
 const startPractice = () => {
-	practiceStore.start(helpers.shuffleArray(cardsList.value.map(({ id }) => id)))
-	if (speakStore.studyMode === 'typing') holdKeyboard()
+	practiceStore.start(shuffleArray(cardsList.value.map(({ id }) => id)))
+	if (settingsStore.studyMode === 'typing') holdKeyboard()
 	tabsStore.setTab('Cards')
 }
 

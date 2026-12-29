@@ -67,6 +67,7 @@ const setOperation = ({ path }, data, { merge = false } = {}) => {
 const updateOperation = ({ path }, data) => {
 	assertSupported(data)
 	return () => {
+		if (deniedPaths.has(path)) throw makeDeniedError()
 		if (!docs.has(path)) throw Object.assign(new Error(`No document to update: ${path}`), { code: 'not-found' })
 		Object.entries(data).forEach(([field, value]) => {
 			const keys = field.split('.')
@@ -190,7 +191,7 @@ export const fakeDb = {
 		docs.delete(path)
 		notify()
 	},
-	/** The server refuses to send this document or collection */
+	/** The server refuses to send this document or collection, and to update the document */
 	deny(path) {
 		deniedPaths.add(path)
 		notify()
