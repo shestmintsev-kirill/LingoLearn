@@ -57,7 +57,7 @@
 						@click="fileInput.click()"
 					/>
 
-					<p class="app-muted q-mb-md">Or paste JSON with word, translate and optional example fields.</p>
+					<p class="app-muted q-mb-md">Or paste JSON with word, translate and optional example and topics fields.</p>
 
 					<q-input
 						v-model="jsonInput"
@@ -137,6 +137,7 @@
 								>
 									{{ item.example }}
 								</q-item-label>
+								<TopicTags :topics="item.topics" />
 							</q-item-section>
 
 							<q-item-section
@@ -177,6 +178,7 @@ import { useClipboard } from '@vueuse/core'
 import { reportError } from '@/services/errorReport'
 import { useCardsStore } from '@/stores/cards'
 import { useProfilesStore } from '@/stores/profiles'
+import TopicTags from '@/components/TopicTags/TopicTags.vue'
 import { BULK_IMPORT_JSON_EXAMPLE, parseBulkWordsJson } from '@/helpers/bulkImport'
 import { iconClose, iconCopy, iconFile } from '@/common/icons'
 import $snackBar from '@/services/snackBar'
@@ -251,7 +253,7 @@ const copyExample = () => {
 const onUpload = async () => {
 	const wordsToUpload = items.value
 		.filter((item) => item.selected && item.isValid)
-		.map(({ word, translate, example, progress }) => ({ word, translate, example, progress }))
+		.map(({ word, translate, example, topics, progress }) => ({ word, translate, example, topics, progress }))
 
 	if (!wordsToUpload.length) return
 

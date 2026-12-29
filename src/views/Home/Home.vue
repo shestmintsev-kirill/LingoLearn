@@ -28,6 +28,7 @@ import { useTabsStore } from '@/stores/tabs'
 import { useAuthStore } from '@/stores/auth'
 import { useProfilesStore } from '@/stores/profiles'
 import { useLibraryStore } from '@/stores/library'
+import { useTopicsStore } from '@/stores/topics'
 import CardsOverview from '@/components/CardsOverview/CardsOverview.vue'
 import ProfileSwitcher from '@/components/ProfileSwitcher/ProfileSwitcher.vue'
 import StudyHero from '@/components/StudyHero/StudyHero.vue'
@@ -47,10 +48,12 @@ const tabsStore = useTabsStore()
 const authStore = useAuthStore()
 const profilesStore = useProfilesStore()
 const libraryStore = useLibraryStore()
+const topicsStore = useTopicsStore()
 
 const selectedSessionSize = ref(20)
 
-const dueCount = computed(() => cardsStore.getToLearnCards.length)
+const dueCards = computed(() => topicsStore.getDueCards(topicsStore.studyTopic))
+const dueCount = computed(() => dueCards.value.length)
 
 const unfinishedSession = computed(() => {
 	const toLearn = cardsStore.getToLearnCards
@@ -59,7 +62,7 @@ const unfinishedSession = computed(() => {
 	if (!toLearn.length || !hasUnfinishedSession(stored)) return null
 
 	const learnCards = buildLearnCards({ ...stored, toLearn, shuffleArray: (cards) => cards })
-	return learnCards.length ? getSessionProgress(stored.sessionCardIds, learnCards) : null
+	return learnCards.length ? { ...getSessionProgress(stored.sessionCardIds, learnCards), topic: topicsStore.resolveTopic(stored.topic) } : null
 })
 
 const applySavedPreference = () => {
@@ -91,7 +94,8 @@ const startNewSession = () => {
 	helpers.userLSStorageCards('set', {
 		refreshCardsIds: [],
 		secondStepCardsIds: [],
-		sessionCardIds: cardsStore.pickSession(limit)
+		sessionCardIds: cardsStore.pickSession(limit, dueCards.value),
+		topic: topicsStore.studyTopic
 	})
 	tabsStore.setTab('Cards')
 }

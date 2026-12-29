@@ -93,6 +93,14 @@
 					</template>
 				</q-input>
 
+				<div class="card-form__topics">
+					<div class="card-form__label app-muted">Topics</div>
+					<TopicPicker
+						v-model="topics"
+						v-model:draft="topicDraft"
+					/>
+				</div>
+
 				<div class="card-form__actions">
 					<q-btn
 						flat
@@ -124,6 +132,9 @@ import { useCardsStore } from '@/stores/cards'
 import { useClipboard, useSpeechRecognition } from '@vueuse/core'
 import { useAppStore } from '@/stores/app'
 import { useSpeakStore } from '@/stores/speak'
+import { useTopicsStore } from '@/stores/topics'
+import TopicPicker from '@/components/TopicPicker/TopicPicker.vue'
+import { getCardTopics, isSameTopics, normalizeTopics } from '@/helpers/topics'
 import $snackBar from '@/services/snackBar'
 import { iconClose, iconCopy, iconMic } from '@/common/icons'
 
@@ -133,12 +144,15 @@ const props = defineProps({
 	updateCallBack: {
 		type: Function,
 		default: () => ({})
-	}
+	},
+	/** Topics of a new card */
+	newCardTopics: { type: Array, default: () => [] }
 })
 
 const appStore = useAppStore()
 const speakStore = useSpeakStore()
 const cardsStore = useCardsStore()
+const topicsStore = useTopicsStore()
 const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } = useDialogPluginComponent()
 const speechRecognitionLangMap = {
 	en: 'en-US',
@@ -161,6 +175,9 @@ const isEditMode = Boolean(props.card)
 const { word, translate, example } = { ...emptyForm, ...props.card } // old cards may have no example
 const initialForm = { word, translate, example }
 const form = ref({ ...initialForm })
+const initialTopics = props.card ? getCardTopics(props.card) : props.newCardTopics
+const topics = ref(initialTopics)
+const topicDraft = ref('')
 const sourceRecognition = ref('')
 const isSaving = ref(false)
 const { copy, isSupported: clipboardIsSupported } = useClipboard({ source: form.value.word })
@@ -180,7 +197,11 @@ const rules = computed(() => {
 		]
 	}
 })
-const isSaveDisabled = computed(() => isEditMode && Object.keys(initialForm).every((field) => form.value[field] === initialForm[field]))
+const chosenTopics = computed(() => normalizeTopics([...topics.value, topicDraft.value], topicsStore.names))
+const isTopicsChanged = computed(() => !isSameTopics(chosenTopics.value, initialTopics))
+const isSaveDisabled = computed(
+	() => isEditMode && !isTopicsChanged.value && Object.keys(initialForm).every((field) => form.value[field] === initialForm[field])
+)
 
 watch(speechResult, (result) => {
 	if (!sourceRecognition.value) return // a late result of a stopped dictation
@@ -212,6 +233,7 @@ const onSubmit = async () => {
 	isSaving.value = true
 	try {
 		const card = Object.fromEntries(Object.entries(form.value).map(([field, value]) => [field, value?.trim() ?? '']))
+		if (!isEditMode || isTopicsChanged.value) card.topics = chosenTopics.value
 		if (isEditMode) await cardsStore.updateCard(props.card.id, card)
 		else await cardsStore.addNewWord(card)
 		props.updateCallBack({ ...card, id: props.card?.id })
@@ -226,6 +248,8 @@ const onSubmit = async () => {
 
 const onReset = () => {
 	form.value = { ...emptyForm }
+	topics.value = []
+	topicDraft.value = ''
 }
 </script>
 
@@ -234,6 +258,11 @@ const onReset = () => {
 	display: flex;
 	flex-direction: column;
 	gap: 4px;
+
+	&__label {
+		margin: 10px 2px 8px;
+		font-size: 14px;
+	}
 
 	&__actions {
 		display: flex;

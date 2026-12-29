@@ -1,4 +1,5 @@
 import { parseProgress } from '@/helpers/cardSchedule'
+import { listTopics, normalizeTopics } from '@/helpers/topics'
 
 const normalizeString = (value) => (typeof value === 'string' ? value.trim() : '')
 const getWordKey = (word) => normalizeString(word).toLowerCase()
@@ -39,6 +40,7 @@ export const parseBulkWordsJson = (rawJson, existingWords = [], activeProfile = 
 	// Old cards may have spaces around the word
 	const existingSet = new Set(existingWords.map((card) => getWordKey(card.word)).filter(Boolean))
 	const seenInImport = new Set()
+	const knownTopics = listTopics(existingWords).map(({ name }) => name)
 
 	const items = wordsArray.map((entry) => {
 		const word = normalizeString(entry?.word)
@@ -54,6 +56,7 @@ export const parseBulkWordsJson = (rawJson, existingWords = [], activeProfile = 
 			word,
 			translate,
 			example,
+			topics: normalizeTopics(entry?.topics, knownTopics),
 			progress: isExportedFile ? parseProgress(entry ?? undefined) : null,
 			isValid,
 			isDuplicate,
@@ -68,7 +71,8 @@ export const BULK_IMPORT_JSON_EXAMPLE = `[
   {
     "word": "apple",
     "translate": "🍎",
-    "example": "I eat an apple every day."
+    "example": "I eat an apple every day.",
+    "topics": ["food"]
   },
   {
     "word": "run",

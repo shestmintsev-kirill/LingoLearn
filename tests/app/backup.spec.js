@@ -25,7 +25,7 @@ describe('backup', () => {
 	it('brings lost cards back with their progress and leaves the others alone', async () => {
 		seedAccount({
 			cards: {
-				casa: { level: 6, date: '2026-01-05T10:00:00.000Z', stability: 33.3, difficulty: 4.2, isLapsed: false, example: 'La "casa"\nè qui 🏠' },
+				casa: { level: 6, date: '2026-01-05T10:00:00.000Z', stability: 33.3, difficulty: 4.2, isLapsed: false, example: 'La "casa"\nè qui 🏠', topics: ['dom', 'work'] },
 				treno: { level: 2, date: '2026-01-06T10:00:00.000Z', stability: 2, difficulty: 7, isLapsed: true },
 				pane: { level: 3 }
 			},

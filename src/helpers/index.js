@@ -24,14 +24,16 @@ export default {
 			return {
 				refreshCardsIds: stored.refreshCardsIds ?? [],
 				secondStepCardsIds: stored.secondStepCardsIds ?? [],
-				sessionCardIds: stored.sessionCardIds ?? []
+				sessionCardIds: stored.sessionCardIds ?? [],
+				topic: stored.topic ?? ''
 			}
 		}
 		if (action === 'set' && payload) {
 			localStorage[key] = JSON.stringify({
 				refreshCardsIds: payload.refreshCardsIds ?? [],
 				secondStepCardsIds: payload.secondStepCardsIds ?? [],
-				sessionCardIds: payload.sessionCardIds ?? []
+				sessionCardIds: payload.sessionCardIds ?? [],
+				topic: payload.topic ?? ''
 			})
 		}
 		if (action === 'delete') localStorage.removeItem(key)

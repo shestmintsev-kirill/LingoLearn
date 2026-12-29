@@ -95,8 +95,8 @@ export const useCardsStore = defineStore('cards', () => {
 	})
 	const getToLearnCards = computed(() => cardsByState.value.learn)
 	/** Ids of the cards for a new session, null means all that are due */
-	const pickSession = (limit) => {
-		const shuffled = helpers.shuffleArray([...getToLearnCards.value]) // equally forgotten cards come in a random order
+	const pickSession = (limit, dueCards = getToLearnCards.value) => {
+		const shuffled = helpers.shuffleArray([...dueCards]) // equally forgotten cards come in a random order
 		return pickSessionCardIds(orderForStudy(shuffled, now.value), limit)
 	}
 	const getKnownCards = computed(() => cardsByState.value.known)
@@ -105,8 +105,9 @@ export const useCardsStore = defineStore('cards', () => {
 
 	// actions
 	const addNewWord = async (form) => {
-		const { word, translate, example = '' } = form
+		const { word, translate, example = '', topics = [] } = form
 		const card = { word, translate, example, date: new Date().toISOString(), level: 1, profileId: profilesStore.activeProfileId }
+		if (topics.length) card.topics = topics
 		await applyWrite(addDoc(getCardsRef(), card))
 		$snackBar.success('Card added')
 	}
@@ -121,9 +122,9 @@ export const useCardsStore = defineStore('cards', () => {
 				const batch = writeBatch(db)
 				const chunk = words.slice(i, i + BATCH_LIMIT)
 
-				chunk.forEach(({ word, translate, example = '', progress = null }) => {
+				chunk.forEach(({ word, translate, example = '', topics = [], progress = null }) => {
 					const docRef = doc(getCardsRef())
-					batch.set(docRef, { word, translate, example, date, level: 1, ...progress, profileId })
+					batch.set(docRef, { word, translate, example, ...(topics.length && { topics }), date, level: 1, ...progress, profileId })
 				})
 
 				await applyWrite(batch.commit())
@@ -141,15 +142,13 @@ export const useCardsStore = defineStore('cards', () => {
 			try {
 				await applyWrite(deleteDoc(userCardDoc(user.value.uid, cardId)))
 				if (helpers.userLSStorageCards('get')) {
-					const {
-						refreshCardsIds = [],
-						secondStepCardsIds = [],
-						sessionCardIds = []
-					} = helpers.userLSStorageCards('get')
+					const stored = helpers.userLSStorageCards('get')
+					const { refreshCardsIds, secondStepCardsIds, sessionCardIds } = stored
 					const updRefreshCards = refreshCardsIds.filter((card) => card.id !== cardId)
 					const updSecondStepCards = secondStepCardsIds.filter((card) => card.id !== cardId)
 					const updSessionCardIds = sessionCardIds.filter((id) => id !== cardId)
 					helpers.userLSStorageCards('set', {
+						...stored,
 						refreshCardsIds: updRefreshCards,
 						secondStepCardsIds: updSecondStepCards,
 						sessionCardIds: updSessionCardIds
@@ -191,6 +190,14 @@ export const useCardsStore = defineStore('cards', () => {
 		localStorage.removeItem(sessionStorageKey(uid, profileId))
 	}
 	const updateCard = (cardId, body) => applyWrite(updateDoc(userCardDoc(user.value.uid, cardId), body))
+	/** [{ id, body }], saved together */
+	const updateCards = async (changes) => {
+		for (let i = 0; i < changes.length; i += BATCH_LIMIT) {
+			const batch = writeBatch(db)
+			changes.slice(i, i + BATCH_LIMIT).forEach(({ id, body }) => batch.update(userCardDoc(user.value.uid, id), body))
+			await applyWrite(batch.commit())
+		}
+	}
 	const refreshCard = async (cardId) => {
 		$q.dialog({
 			title: 'Reset progress?',
@@ -205,12 +212,13 @@ export const useCardsStore = defineStore('cards', () => {
 			.onCancel(() => {})
 			.onDismiss(() => {})
 	}
-	const showAddingCardDialog = (card = null, updateCallBack = () => ({})) => {
+	const showAddingCardDialog = (card = null, updateCallBack = () => ({}), topics = []) => {
 		$q.dialog({
 			component: AddingCardDialog,
 			componentProps: {
 				card,
-				updateCallBack
+				updateCallBack,
+				newCardTopics: topics
 			}
 		})
 	}
@@ -223,6 +231,7 @@ export const useCardsStore = defineStore('cards', () => {
 
 	return {
 		updateCard,
+		updateCards,
 		addNewWord,
 		bulkAddWords,
 		showAddingCardDialog,

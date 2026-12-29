@@ -21,8 +21,26 @@
 			</div>
 		</div>
 
-		<template v-if="dueCount">
-			<div class="hero__options">
+		<div
+			v-if="dueCount || topicsStore.topics.length"
+			class="hero__options"
+		>
+			<button
+				v-if="topicsStore.topics.length"
+				type="button"
+				class="hero__option hero__option--wide"
+				@click="topicSheetRef.open()"
+			>
+				<span class="hero__option-name">Topic</span>
+				<span class="hero__option-value">
+					<span class="ellipsis">{{ topicsStore.studyTopic || 'All topics' }}</span>
+					<q-icon
+						:name="iconExpandMore"
+						size="20px"
+					/>
+				</span>
+			</button>
+			<template v-if="dueCount">
 				<button
 					type="button"
 					class="hero__option"
@@ -54,23 +72,38 @@
 						/>
 					</span>
 				</button>
-			</div>
-			<q-btn
-				unelevated
-				class="hero__start btn-large"
-				:label="session ? continueLabel : 'Start'"
-				@click="session ? emit('continue') : emit('start')"
-			/>
-			<q-btn
-				v-if="session"
-				flat
-				class="hero__secondary"
-				:label="`New session: ${sizeLabel.toLowerCase()}`"
-				@click="emit('start')"
-			/>
-		</template>
+			</template>
+		</div>
+		<q-btn
+			v-if="isSameTopic || dueCount"
+			unelevated
+			class="hero__start btn-large"
+			:label="isSameTopic ? continueLabel : 'Start'"
+			@click="isSameTopic ? emit('continue') : emit('start')"
+		/>
+		<q-btn
+			v-else-if="otherCount"
+			unelevated
+			class="hero__start btn-large"
+			:label="`All topics: ${otherCount} to learn`"
+			@click="topicsStore.studyTopic = ALL_TOPICS"
+		/>
+		<q-btn
+			v-if="isSameTopic && dueCount"
+			flat
+			class="hero__secondary"
+			:label="`New session: ${sizeLabel.toLowerCase()}`"
+			@click="emit('start')"
+		/>
+		<q-btn
+			v-if="session && !isSameTopic"
+			flat
+			class="hero__secondary"
+			:label="`${session.topic || 'All topics'}: ${continueLabel.toLowerCase()}`"
+			@click="emit('continue')"
+		/>
 		<div
-			v-else
+			v-if="!dueCount && !session && !otherCount"
 			class="hero__empty-actions"
 		>
 			<q-btn
@@ -93,6 +126,7 @@
 			:due-count="dueCount"
 			@update:model-value="(value) => emit('update:modelValue', value)"
 		/>
+		<TopicSheet ref="topicSheetRef" />
 	</section>
 </template>
 
@@ -101,13 +135,16 @@ import { computed, ref } from 'vue'
 import { useCardsStore } from '@/stores/cards'
 import { useProfilesStore } from '@/stores/profiles'
 import { useSpeakStore } from '@/stores/speak'
+import { useTopicsStore } from '@/stores/topics'
 import { formatTimeLeft, getTimeUntilDue } from '@/helpers/cardSchedule'
 import { iconExpandMore, iconShuffle } from '@/common/icons'
 import SessionSizeSheet from '@/components/SessionSizeSheet/SessionSizeSheet.vue'
+import TopicSheet from '@/components/TopicSheet/TopicSheet.vue'
+import { ALL_TOPICS, filterCardsByTopic } from '@/helpers/topics'
 
 const props = defineProps({
 	modelValue: { type: [Number, String], required: true },
-	/** Progress of the unfinished session: { done, total }, or null */
+	/** Progress of the unfinished session: { done, total, topic }, or null */
 	session: { type: [Object, null], default: null }
 })
 const emit = defineEmits(['update:modelValue', 'start', 'continue'])
@@ -115,10 +152,15 @@ const emit = defineEmits(['update:modelValue', 'start', 'continue'])
 const cardsStore = useCardsStore()
 const profilesStore = useProfilesStore()
 const speakStore = useSpeakStore()
+const topicsStore = useTopicsStore()
 
 const sizeSheetRef = ref(null)
+const topicSheetRef = ref(null)
 
-const dueCount = computed(() => cardsStore.getToLearnCards.length)
+const dueCount = computed(() => topicsStore.getDueCards(topicsStore.studyTopic).length)
+/** With nothing due in the topic: how many cards wait outside of it */
+const otherCount = computed(() => (dueCount.value ? 0 : cardsStore.getToLearnCards.length))
+const isSameTopic = computed(() => Boolean(props.session) && props.session.topic === topicsStore.studyTopic)
 const hasCards = computed(() => cardsStore.getCards.length > 0)
 const langCode = computed(() => profilesStore.activeProfile?.lang.toUpperCase())
 const sizeLabel = computed(() => {
@@ -133,7 +175,8 @@ const continueLabel = computed(() => {
 
 const emptyHint = computed(() => {
 	if (!hasCards.value) return 'Add a word you want to remember'
-	const nearest = Math.min(...cardsStore.getCards.map((card) => getTimeUntilDue(card, cardsStore.now)))
+	const cards = filterCardsByTopic(cardsStore.getCards, topicsStore.studyTopic)
+	const nearest = Math.min(...cards.map((card) => getTimeUntilDue(card, cardsStore.now)))
 	return `Next card in ${formatTimeLeft(nearest)}`
 })
 </script>
@@ -227,6 +270,11 @@ const emptyHint = computed(() => {
 		color: inherit;
 		text-align: left;
 		cursor: pointer;
+
+		&--wide {
+			grid-column: 1 / -1;
+			min-width: 0;
+		}
 
 		&:focus-visible {
 			outline: 3px solid var(--c-sun);

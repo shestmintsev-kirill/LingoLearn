@@ -103,6 +103,7 @@ export const writeBatch = () => {
 	const operations = []
 	return {
 		set: (...args) => operations.push(setOperation(...args)),
+		update: (...args) => operations.push(updateOperation(...args)),
 		delete: (...args) => operations.push(deleteOperation(...args)),
 		commit: async () => {
 			if (operations.length > MAX_BATCH_SIZE) throw new Error(`maximum ${MAX_BATCH_SIZE} writes allowed per request`)

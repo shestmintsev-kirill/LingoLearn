@@ -1,5 +1,10 @@
 <template>
-	<article class="card-item">
+	<article
+		v-touch-hold:500.mouse="() => emit('hold')"
+		class="card-item"
+		:class="{ 'card-item--selectable': isSelecting, 'card-item--selected': isSelected }"
+		@click="isSelecting && emit('toggle')"
+	>
 		<div
 			class="card-item__level"
 			:style="{ color: `var(--c-${levelState})` }"
@@ -34,11 +39,24 @@
 				<SpeakButton
 					:text="card.example"
 					size="sm"
+					@click.stop
 				/>
 			</div>
+			<TopicTags :topics="getCardTopics(card)" />
 		</div>
 
-		<div class="card-item__actions">
+		<q-checkbox
+			v-if="isSelecting"
+			:model-value="isSelected"
+			:aria-label="card.word"
+			class="card-item__checkbox"
+			@click.stop
+			@update:model-value="emit('toggle')"
+		/>
+		<div
+			v-else
+			class="card-item__actions"
+		>
 			<SpeakButton :text="card.word" />
 			<q-btn
 				flat
@@ -78,12 +96,17 @@
 import { computed } from 'vue'
 import { useCardsStore } from '@/stores/cards'
 import SpeakButton from '@/components/SpeakButton/SpeakButton.vue'
+import TopicTags from '@/components/TopicTags/TopicTags.vue'
+import { getCardTopics } from '@/helpers/topics'
 import { formatTimeLeft, getLevelState, getTimeUntilDue } from '@/helpers/cardSchedule'
 import { iconDelete, iconEdit, iconMore, iconReset } from '@/common/icons'
 
 const props = defineProps({
-	card: { type: Object, required: true }
+	card: { type: Object, required: true },
+	isSelecting: Boolean,
+	isSelected: Boolean
 })
+const emit = defineEmits(['hold', 'toggle'])
 
 const cardsStore = useCardsStore()
 
@@ -104,6 +127,25 @@ const actions = [
 	gap: 12px;
 	padding: 14px 6px 14px 14px;
 	overflow-wrap: anywhere;
+	// A long press starts the selection of cards, not of the text
+	user-select: none;
+	-webkit-touch-callout: none;
+
+	&--selectable {
+		cursor: pointer;
+	}
+
+	&--selected {
+		background: var(--c-inset);
+
+		:deep(.topic-tags__tag) {
+			background: var(--c-surface);
+		}
+
+		.card-item__ring {
+			box-shadow: inset 0 0 0 3px var(--c-surface);
+		}
+	}
 
 	& + & {
 		border-top: 1px solid var(--c-line);

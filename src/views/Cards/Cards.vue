@@ -27,6 +27,12 @@
 				@click="undoAnswer"
 			/>
 		</header>
+		<div
+			v-if="sessionTopic && sessionProgress.total && !finishedSession"
+			class="study__topic app-muted ellipsis"
+		>
+			Topic: {{ sessionTopic }}
+		</div>
 
 		<section
 			v-if="finishedSession"
@@ -36,7 +42,7 @@
 			<h1 class="app-title">Session complete</h1>
 			<p class="app-muted">
 				{{ finishedSession.total }} {{ finishedSession.total === 1 ? 'card' : 'cards' }} done.
-				{{ dueCount ? `${dueCount} still to learn.` : 'Nothing left to learn for now.' }}
+				{{ dueCount ? `${dueCount} still to learn` : 'Nothing left to learn' }}{{ sessionTopic ? ` in “${sessionTopic}”` : '' }}{{ dueCount ? '.' : ' for now.' }}
 			</p>
 			<div class="study__result-actions">
 				<q-btn
@@ -159,6 +165,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useSpeakStore } from '@/stores/speak'
 import { useTabsStore } from '@/stores/tabs'
 import { useCardsStore } from '@/stores/cards'
+import { useTopicsStore } from '@/stores/topics'
 import Card from './Card/Card.vue'
 import CardBtns from './CardBtns/CardBtns.vue'
 import helpers from '@/helpers'
@@ -166,6 +173,7 @@ import { reportError } from '@/services/errorReport'
 import snackBar from '@/services/snackBar'
 import { getForgottenProgress, getLearnedProgress, pickProgress } from '@/helpers/cardSchedule'
 import { buildLearnCards } from '@/helpers/learnQueue'
+import { ALL_TOPICS } from '@/helpers/topics'
 import { getSessionProgress, getStudySessionSizePreference } from '@/helpers/studySession'
 import { iconCheck, iconClose, iconRetry, iconUndo } from '@/common/icons'
 
@@ -176,11 +184,13 @@ const authStore = useAuthStore()
 const speakStore = useSpeakStore()
 const tabsStore = useTabsStore()
 const cardsStore = useCardsStore()
+const topicsStore = useTopicsStore()
 
 const isSecondShowing = ref(false)
 const refreshCardsIds = ref([])
 const secondStepCardsIds = ref([])
 const sessionCardIds = ref([])
+const sessionTopic = ref(ALL_TOPICS)
 const translateShowByCardId = ref({})
 const currentIsTranslateShow = ref(false)
 const cardRef = ref(null)
@@ -195,7 +205,8 @@ const lastAnswer = ref(null)
 const currentCardId = ref(null)
 const answeredCardId = ref(null)
 
-const dueCount = computed(() => cardsStore.getToLearnCards.length)
+const dueCards = computed(() => topicsStore.getDueCards(sessionTopic.value))
+const dueCount = computed(() => dueCards.value.length)
 
 const learnCards = computed(() =>
 	buildLearnCards({
@@ -261,17 +272,19 @@ watch(learnCards, (nv) => {
 		helpers.userLSStorageCards('set', {
 			refreshCardsIds: refreshCardsIds.value,
 			secondStepCardsIds: secondStepCardsIds.value,
-			sessionCardIds: sessionCardIds.value
+			sessionCardIds: sessionCardIds.value,
+			topic: sessionTopic.value
 		})
 	}
 })
 
 const startSession = (limit) => {
-	sessionCardIds.value = cardsStore.pickSession(limit)
+	sessionCardIds.value = cardsStore.pickSession(limit, dueCards.value)
 	helpers.userLSStorageCards('set', {
 		refreshCardsIds: [],
 		secondStepCardsIds: [],
-		sessionCardIds: sessionCardIds.value
+		sessionCardIds: sessionCardIds.value,
+		topic: sessionTopic.value
 	})
 }
 
@@ -292,7 +305,12 @@ onMounted(() => {
 		refreshCardsIds.value = stored.refreshCardsIds
 		secondStepCardsIds.value = stored.secondStepCardsIds
 		sessionCardIds.value = stored.sessionCardIds
-	} else if (dueCount.value) startSession(getSavedSessionSize())
+		sessionTopic.value = topicsStore.resolveTopic(stored.topic)
+	} else {
+		// Opened by the shortcut of the installed app. With nothing due in the topic all cards are better than an empty screen
+		if (topicsStore.getDueCards(topicsStore.studyTopic).length) sessionTopic.value = topicsStore.studyTopic
+		if (dueCount.value) startSession(getSavedSessionSize())
+	}
 
 	window.addEventListener('keydown', keyHandler)
 })
@@ -484,6 +502,13 @@ const cardIsExistInRefreshCards = (id) => refreshCardsIds.value.map((card) => ca
 
 	&__undo {
 		margin-left: auto;
+	}
+
+	&__topic {
+		flex: none;
+		padding: 0 4px 8px;
+		font-size: 14px;
+		text-align: center;
 	}
 
 	&__counter {
