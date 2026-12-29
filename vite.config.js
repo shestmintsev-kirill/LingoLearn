@@ -48,7 +48,20 @@ export default defineConfig({
 	envPrefix: 'VUE_APP_',
 	resolve: { alias: { '@': resolvePath('./src') } },
 	server: { port: 8080 },
-	build: { chunkSizeWarningLimit: 1500 },
+	build: {
+		chunkSizeWarningLimit: 1000,
+		rolldownOptions: {
+			output: {
+				// Libraries change rarely, so an update of the app downloads only its own small file
+				codeSplitting: {
+					groups: [
+						{ name: 'firebase', test: /node_modules[\\/](@?firebase|re2js|idb)[\\/]/, priority: 2 },
+						{ name: 'libs', test: /node_modules[\\/]/, priority: 1 }
+					]
+				}
+			}
+		}
+	},
 
 	plugins: [
 		vue({ template: { transformAssetUrls } }),
