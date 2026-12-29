@@ -4,7 +4,6 @@ import { useProfilesStore } from './profiles'
 import { useSpeechSynthesis } from '@vueuse/core'
 import { useAppStore } from './app'
 import { reportError } from '@/services/errorReport'
-import { allowSoundInSilentMode } from '@/services/silentMode'
 import $snackBar from '@/services/snackBar'
 
 export const useSpeakStore = defineStore('speak', () => {
@@ -51,7 +50,6 @@ export const useSpeakStore = defineStore('speak', () => {
 		if (speech.status.value === 'pause') {
 			speechSynthesis.resume()
 		} else {
-			if (textToSpeak.trim()) allowSoundInSilentMode() // not for the blank text that wakes the voices up
 			speakingText.value = textToSpeak
 			speech.speak()
 		}

@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { button, click, makeProfile, openApp, seedAccount } from '../support/app'
 import { spoken } from '../support/browser'
 
@@ -34,42 +34,5 @@ describe('reading aloud', () => {
 		await click(user, 'Stop')
 		await button('Listen')
 		expect(spoken).toHaveLength(1)
-	})
-})
-
-describe('silent mode of an iPhone', () => {
-	afterEach(() => {
-		vi.unstubAllGlobals()
-		vi.restoreAllMocks()
-		delete navigator.audioSession
-	})
-
-	const openOn = async (userAgent) => {
-		const played = []
-		vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent)
-		vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:silence') // the real one does not take a Blob of the test browser
-		vi.stubGlobal('Audio', class {
-			play() {
-				played.push({ session: navigator.audioSession.type, spokenBefore: spoken.length })
-				return Promise.reject(new Error('NotAllowedError'))
-			}
-		})
-		navigator.audioSession = { type: 'auto' }
-		seedAccount({ cards: { dog: {} }, profiles })
-		const { user } = await openApp({ page: 'Library' })
-		await screen.findByText('dog')
-		expect(navigator.audioSession.type).toBe('auto') // music of the user goes on until the first word
-		await listen(user, 'dog')
-		await waitFor(() => expect(spoken).toMatchObject([{ text: 'dog' }]))
-		return played
-	}
-
-	it('does not mute the words: the sound of a player starts before the speech', async () => {
-		expect(await openOn('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)')).toEqual([{ session: 'playback', spokenBefore: 0 }])
-	})
-
-	it('changes nothing on other devices', async () => {
-		expect(await openOn('Mozilla/5.0 (Linux; Android 16) Chrome/140 Mobile')).toEqual([])
-		expect(navigator.audioSession.type).toBe('auto')
 	})
 })
