@@ -93,6 +93,18 @@ export const pickProgress = ({ level, date = null, stability = null, difficulty 
 	isLapsed
 })
 
+/** Progress from an exported file, which may have been edited by hand. null if there is nothing to restore */
+export const parseProgress = ({ level, date, stability, difficulty, isLapsed } = {}) => {
+	if (!Number.isInteger(level) || level < FIRST_LEVEL) return null
+	const hasMemory = Number.isFinite(stability) && stability > 0 && difficulty >= 1 && difficulty <= 10
+	return pickProgress({
+		level,
+		date: typeof date === 'string' && !Number.isNaN(Date.parse(date)) ? date : null,
+		...(hasMemory && { stability, difficulty }),
+		isLapsed: isLapsed === true
+	})
+}
+
 /** Milliseconds until the card is due again, 0 if it is due already */
 export const getTimeUntilDue = (card, now = new Date()) => {
 	if (card.level <= FIRST_LEVEL || card.isLapsed) return 0

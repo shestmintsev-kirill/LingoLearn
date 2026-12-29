@@ -4,7 +4,7 @@
 		persistent
 		@hide="onDialogHide"
 	>
-		<q-card class="app-dialog">
+		<q-card class="app-dialog import-dialog">
 			<div class="app-dialog__head">
 				<h2 class="app-dialog__title">Import cards</h2>
 				<q-btn
@@ -16,30 +16,71 @@
 				/>
 			</div>
 
-			<div>
-				<p class="app-muted q-mb-md">Paste JSON with word, translate and optional example fields, or the text of an exported file.</p>
+			<div class="import-dialog__body">
+				<p
+					v-if="!fileName"
+					class="app-muted q-mb-md"
+				>
+					Choose a file saved with Export cards to bring back the cards of this profile with their progress.
+				</p>
 
-				<q-input
-					v-model="jsonInput"
-					type="textarea"
-					outlined
-					autogrow
-					label="JSON"
-					:rows="6"
-					class="q-mb-sm"
-					@update:model-value="parseJson"
-				/>
-
-				<div class="row items-center q-mb-md">
+				<input
+					ref="fileInput"
+					type="file"
+					accept=".json,application/json,text/plain"
+					hidden
+					@change="onFileChosen"
+				>
+				<div
+					v-if="fileName"
+					class="import-file q-mb-md"
+				>
+					<q-icon
+						:name="iconFile"
+						size="24px"
+					/>
+					<span class="import-file__name">{{ fileName }}</span>
 					<q-btn
 						flat
-						dense
 						color="primary"
-						:icon="iconCopy"
-						label="Copy example"
-						@click="copyExample"
+						label="Change"
+						@click="fileInput.click()"
 					/>
 				</div>
+				<template v-else>
+					<q-btn
+						outline
+						color="primary"
+						class="full-width btn-large q-mb-md"
+						:icon="iconFile"
+						label="Choose file"
+						@click="fileInput.click()"
+					/>
+
+					<p class="app-muted q-mb-md">Or paste JSON with word, translate and optional example fields.</p>
+
+					<q-input
+						v-model="jsonInput"
+						type="textarea"
+						outlined
+						autogrow
+						label="JSON"
+						:rows="6"
+						class="q-mb-sm"
+						@update:model-value="onTextChange"
+					/>
+
+					<div class="row items-center q-mb-md">
+						<q-btn
+							flat
+							dense
+							color="primary"
+							:icon="iconCopy"
+							label="Copy example"
+							@click="copyExample"
+						/>
+					</div>
+				</template>
 
 				<q-banner
 					v-if="parseError"
@@ -52,24 +93,26 @@
 
 				<template v-if="items.length">
 					<div class="row items-center justify-between q-mb-sm">
-						<div class="text-weight-bold">Preview ({{ items.length }})</div>
+						<div class="text-weight-bold">{{ previewTitle }}</div>
 						<q-btn
+							v-if="hasUnselectedNewItems"
 							flat
 							dense
 							color="primary"
 							label="Select all new"
-							:disable="!hasUnselectedNewItems"
 							@click="selectAllNew"
 						/>
 					</div>
 
 					<q-list
 						bordered
-						class="preview-list q-mb-md"
+						class="preview-list"
 					>
 						<q-item
 							:key="index"
 							v-for="(item, index) in items"
+							tag="label"
+							:disable="!item.isValid"
 							:class="{ 'invalid-item': !item.isValid }"
 						>
 							<q-item-section side>
@@ -77,6 +120,7 @@
 									v-model="item.selected"
 									:disable="!item.isValid"
 									color="primary"
+									:aria-label="item.word || 'Missing word'"
 								/>
 							</q-item-section>
 
@@ -96,25 +140,32 @@
 							</q-item-section>
 
 							<q-item-section
+								v-if="item.progress && !item.isDuplicate"
+								side
+							>
+								<span class="import-level">Level {{ item.progress.level }}</span>
+							</q-item-section>
+
+							<q-item-section
 								v-if="item.isDuplicate"
 								side
 							>
-								<span class="import-duplicate">Already exists</span>
+								<span class="import-duplicate">Exists</span>
 							</q-item-section>
 						</q-item>
 					</q-list>
 				</template>
-
-				<q-btn
-					unelevated
-					color="primary"
-					class="full-width btn-large"
-					:label="uploadLabel"
-					:loading="isUploading"
-					:disable="selectedCount === 0 || !!parseError"
-					@click="onUpload"
-				/>
 			</div>
+
+			<q-btn
+				unelevated
+				color="primary"
+				class="import-dialog__submit full-width btn-large"
+				:label="uploadLabel"
+				:loading="isUploading"
+				:disable="selectedCount === 0 || !!parseError"
+				@click="onUpload"
+			/>
 		</q-card>
 	</q-dialog>
 </template>
@@ -126,7 +177,7 @@ import { useClipboard } from '@vueuse/core'
 import { useCardsStore } from '@/stores/cards'
 import { useProfilesStore } from '@/stores/profiles'
 import { BULK_IMPORT_JSON_EXAMPLE, parseBulkWordsJson } from '@/helpers/bulkImport'
-import { iconClose, iconCopy } from '@/common/icons'
+import { iconClose, iconCopy, iconFile } from '@/common/icons'
 import $snackBar from '@/services/snackBar'
 
 defineEmits([...useDialogPluginComponent.emits])
@@ -137,6 +188,8 @@ const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } = useDialogPluginC
 const { copy } = useClipboard()
 
 const jsonInput = ref('')
+const fileInput = ref(null)
+const fileName = ref('')
 const items = ref([])
 const parseError = ref(null)
 const isUploading = ref(false)
@@ -147,10 +200,40 @@ const hasUnselectedNewItems = computed(() =>
 	items.value.some((item) => item.isValid && !item.isDuplicate && !item.selected)
 )
 
-const parseJson = () => {
-	const { items: parsedItems, error } = parseBulkWordsJson(jsonInput.value, cardsStore.cards ?? [], profilesStore.activeProfile)
+const previewTitle = computed(() => {
+	const count = (predicate) => items.value.filter(predicate).length
+	const newCount = count((item) => item.isValid && !item.isDuplicate)
+	const duplicateCount = count((item) => item.isDuplicate)
+	if (duplicateCount === items.value.length) return 'All these cards already exist'
+	return duplicateCount ? `${newCount} new, ${duplicateCount} already exist` : `Preview (${items.value.length})`
+})
+
+const parseJson = (text) => {
+	const { items: parsedItems, error } = parseBulkWordsJson(text, cardsStore.cards ?? [], profilesStore.activeProfile)
 	items.value = parsedItems
 	parseError.value = error
+}
+
+const onTextChange = (text) => {
+	fileName.value = ''
+	parseJson(text)
+}
+
+const onFileChosen = async ({ target }) => {
+	const [file] = target.files
+	if (!file) return
+	try {
+		const text = await file.text()
+		jsonInput.value = '' // the text of a big file would only get in the way
+		fileName.value = file.name
+		parseJson(text)
+		if (!text.trim()) parseError.value = 'The file is empty'
+	} catch (error) {
+		console.warn(error)
+		$snackBar.error('Could not read the file')
+	} finally {
+		target.value = '' // lets the same file be chosen again
+	}
 }
 
 const selectAllNew = () => {
@@ -167,7 +250,7 @@ const copyExample = () => {
 const onUpload = async () => {
 	const wordsToUpload = items.value
 		.filter((item) => item.selected && item.isValid)
-		.map(({ word, translate, example }) => ({ word, translate, example }))
+		.map(({ word, translate, example, progress }) => ({ word, translate, example, progress }))
 
 	if (!wordsToUpload.length) return
 
@@ -184,13 +267,44 @@ const onUpload = async () => {
 </script>
 
 <style lang="scss" scoped>
+.import-dialog {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+
+	// The button below stays in sight however long the list is
+	&__body {
+		min-height: 0;
+		margin-right: -14px; // room for the scrollbar
+		padding-right: 14px;
+		overflow: auto;
+		overscroll-behavior: contain;
+		touch-action: pan-y;
+
+		:deep(textarea) {
+			max-height: 160px;
+			overflow: auto !important;
+		}
+	}
+
+	&__submit {
+		flex: none;
+		margin-top: 16px;
+	}
+}
+
 .preview-list {
-	max-height: 280px;
-	overflow: auto;
 	border-color: var(--c-line);
 	border-radius: 16px;
 	overflow-wrap: anywhere;
-	touch-action: pan-y;
+
+	.q-item {
+		padding: 8px 12px 8px 4px;
+	}
+
+	.q-item__section--side:first-child {
+		padding-right: 4px;
+	}
 }
 
 .import-error,
@@ -200,6 +314,32 @@ const onUpload = async () => {
 
 .import-error {
 	color: var(--c-learn);
+}
+
+.import-file {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 52px;
+	padding: 4px 4px 4px 16px;
+	border-radius: 16px;
+	background: var(--c-inset);
+
+	&__name {
+		flex: 1;
+		min-width: 0;
+		display: -webkit-box;
+		overflow: hidden;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		font-weight: 600;
+		line-height: 1.3;
+		overflow-wrap: anywhere;
+	}
+}
+
+.import-level {
+	font-size: 13px;
 }
 
 .import-duplicate {

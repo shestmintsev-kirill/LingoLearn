@@ -1,3 +1,5 @@
+import { parseProgress } from '@/helpers/cardSchedule'
+
 const normalizeString = (value) => (typeof value === 'string' ? value.trim() : '')
 
 /** Exported files hold every profile, only the cards of the current one are taken */
@@ -24,12 +26,13 @@ export const parseBulkWordsJson = (rawJson, existingWords = [], activeProfile = 
 	}
 
 	const wordsArray = extractWordsArray(parsed, activeProfile)
+	const isExportedFile = Array.isArray(parsed?.profiles)
 	if (!wordsArray) {
 		return { items: [], error: 'JSON must be an array of words or { "words": [...] }' }
 	}
 
 	if (!wordsArray.length) {
-		return { items: [], error: 'No cards for this profile in the JSON' }
+		return { items: [], error: 'No cards for this profile' }
 	}
 
 	const existingSet = new Set(existingWords.map((card) => card.word?.toLowerCase()).filter(Boolean))
@@ -49,6 +52,7 @@ export const parseBulkWordsJson = (rawJson, existingWords = [], activeProfile = 
 			word,
 			translate,
 			example,
+			progress: isExportedFile ? parseProgress(entry ?? undefined) : null,
 			isValid,
 			isDuplicate,
 			selected: isValid && !isDuplicate

@@ -111,15 +111,15 @@ export const useCardsStore = defineStore('cards', () => {
 				const batch = writeBatch(db)
 				const chunk = words.slice(i, i + BATCH_LIMIT)
 
-				chunk.forEach(({ word, translate, example = '' }) => {
+				chunk.forEach(({ word, translate, example = '', progress = null }) => {
 					const docRef = doc(getCardsRef())
-					batch.set(docRef, { word, translate, example, date, level: 1, profileId })
+					batch.set(docRef, { word, translate, example, date, level: 1, ...progress, profileId })
 				})
 
 				await applyWrite(batch.commit())
 			}
 
-			$snackBar.success(`Added ${words.length} cards`)
+			$snackBar.success(`Added ${words.length} ${words.length === 1 ? 'card' : 'cards'}`)
 		} catch (error) {
 			console.warn(error)
 			$snackBar.error('Something went wrong')

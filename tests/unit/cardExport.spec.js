@@ -38,7 +38,30 @@ describe('buildCardsExport', () => {
 		expect(importTo(profiles[1]).items).toMatchObject([{ word: 'casa', translate: 'дом "home"', example: 'La casa\nè qui.', selected: true }])
 		expect(importTo(profiles[2]).items).toMatchObject([{ word: 'treno' }])
 		expect(importTo({ name: 'Another', lang: 'it' }).items).toMatchObject([{ word: 'casa' }])
-		expect(importTo({ name: 'Français', lang: 'fr' })).toEqual({ items: [], error: 'No cards for this profile in the JSON' })
+		expect(importTo({ name: 'Français', lang: 'fr' })).toEqual({ items: [], error: 'No cards for this profile' })
+	})
+})
+
+describe('progress in an exported file', () => {
+	const importWords = (words) => parseBulkWordsJson(JSON.stringify({ profiles: [{ name: 'English', lang: 'en', words }] }), [], profiles[0]).items
+	const base = { word: 'dog', translate: 'собака' }
+	const date = '2026-01-01T00:00:00.000Z'
+
+	it('comes back the same', () => {
+		const progress = { level: 5, date, stability: 46.1, difficulty: 2.1, isLapsed: true }
+		expect(importWords([{ ...base, ...progress }])[0].progress).toEqual(progress)
+		expect(importWords([{ ...base, level: 3, date }])[0].progress).toEqual({ level: 3, date, stability: null, difficulty: null, isLapsed: false })
+	})
+
+	it('is ignored when broken', () => {
+		const getProgress = (fields) => importWords([{ ...base, ...fields }])[0].progress
+		expect([getProgress({}), getProgress({ level: '3' }), getProgress({ level: 0 }), getProgress({ level: 1.5 })]).toEqual([null, null, null, null])
+		expect(getProgress({ level: 3, date: 'soon', stability: -1, difficulty: 50 })).toEqual({ level: 3, date: null, stability: null, difficulty: null, isLapsed: false })
+		expect(importWords([null])[0]).toMatchObject({ isValid: false, progress: null })
+	})
+
+	it('is not taken from a plain list of words', () => {
+		expect(parseBulkWordsJson(JSON.stringify([{ ...base, level: 7 }])).items[0].progress).toBeNull()
 	})
 })
 

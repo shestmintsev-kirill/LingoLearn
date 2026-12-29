@@ -22,6 +22,7 @@ export {
 	symRoundedSwapVert as iconSort,
 	symRoundedUndo as iconUndo,
 	symRoundedUpload as iconImport,
+	symRoundedUploadFile as iconFile,
 	symRoundedVisibility as iconVisible,
 	symRoundedVisibilityOff as iconHidden,
 	symRoundedVolumeUp as iconSpeak
