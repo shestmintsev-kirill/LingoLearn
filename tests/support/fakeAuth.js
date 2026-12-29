@@ -8,6 +8,10 @@ export const useCurrentUser = () => currentUser
 export const useFirebaseAuth = () => ({})
 
 export class GoogleAuthProvider {}
+export const EmailAuthProvider = { credential: (email, password) => ({ email, password }) }
+export const reauthenticateWithCredential = vi.fn()
+export const reauthenticateWithPopup = vi.fn()
+export const deleteUser = vi.fn()
 export const createUserWithEmailAndPassword = vi.fn()
 export const sendEmailVerification = vi.fn()
 export const sendPasswordResetEmail = vi.fn()

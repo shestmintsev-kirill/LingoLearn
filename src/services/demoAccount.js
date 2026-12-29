@@ -1,10 +1,11 @@
 import { doc, writeBatch } from 'firebase/firestore'
 import { getStatsYear } from '@/helpers/activity'
 import { getDayKey } from '@/helpers/cardSchedule'
+import { clearDeviceTraces } from '@/helpers/deviceTraces'
 import { userCardsCollection, userSettingsDoc, userStatsDoc } from '@/helpers/firestoreUser'
 import { buildNewProfile, DEFAULT_PROFILE_ID } from '@/helpers/profiles'
 import { db } from '@/plugins/firebase'
-import { clearDemoTraces, demoUser } from './demo'
+import { demoUser } from './demo'
 
 const FRENCH_ID = 'french'
 
@@ -95,7 +96,7 @@ const buildCards = (topics, profileId) =>
 export const fillDemoAccount = () => {
 	const { uid } = demoUser
 	const batch = writeBatch(db)
-	clearDemoTraces()
+	clearDeviceTraces(uid)
 
 	batch.set(userSettingsDoc(uid), {
 		legacyMigrated: true,

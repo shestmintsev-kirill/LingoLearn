@@ -36,6 +36,19 @@ describe('reading aloud', () => {
 		expect(readSettings().profiles.default.currentVoice).toEqual(saved)
 	})
 
+	it.each([
+		['German', 'de', 'Franz'],
+		['Spanish', 'es', 'Gloria']
+	])('reads in %s once the language is chosen in the settings', async (language, lang, voice) => {
+		seedAccount({ cards: { dog: {} } })
+		const { user } = await openApp({ page: 'Settings' })
+		await user.click(await screen.findByLabelText('Language'))
+		await user.click(await screen.findByRole('option', { name: language }))
+		await waitFor(() => expect(readSettings().profiles.default.lang).toBe(lang))
+		await click(user, 'Listen')
+		expect(spoken.at(-1)).toMatchObject({ voice })
+	})
+
 	it('stops at the second press', async () => {
 		seedAccount({ cards: { dog: {} }, profiles })
 		const { user } = await openApp({ page: 'Library' })

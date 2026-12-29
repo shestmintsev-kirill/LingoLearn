@@ -11,6 +11,7 @@ const EXPECTED_CODES = new Set([
 	'auth/invalid-email',
 	'auth/user-disabled',
 	'auth/user-not-found',
+	'auth/user-mismatch',
 	'auth/wrong-password',
 	'auth/invalid-credential',
 	'auth/email-already-in-use',

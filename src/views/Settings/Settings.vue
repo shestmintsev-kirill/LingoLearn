@@ -71,12 +71,12 @@
 
 		<h2 class="settings__heading">Voice</h2>
 		<section class="surface settings__group settings__voice">
-			<q-btn-toggle
+			<q-select
 				v-model="speakStore.currentLanguage"
-				class="segmented"
-				spread
-				unelevated
-				:ripple="false"
+				outlined
+				emit-value
+				map-options
+				label="Language"
 				:options="languages"
 			/>
 			<q-select
@@ -169,6 +169,27 @@
 				</q-item-section>
 				<q-item-section side><q-icon :name="iconDelete" /></q-item-section>
 			</q-item>
+			<q-item
+				clickable
+				@click="Dialog.create({ component: PrivacyDialog })"
+			>
+				<q-item-section>
+					<q-item-label>Your data</q-item-label>
+					<q-item-label class="app-muted">What is stored and who sees it</q-item-label>
+				</q-item-section>
+				<q-item-section side><q-icon :name="iconPrivacy" /></q-item-section>
+			</q-item>
+			<q-item
+				v-if="!isDemo()"
+				clickable
+				@click="Dialog.create({ component: DeleteAccountDialog })"
+			>
+				<q-item-section>
+					<q-item-label class="text-negative">Delete account</q-item-label>
+					<q-item-label class="app-muted">With all cards and progress</q-item-label>
+				</q-item-section>
+				<q-item-section side><q-icon :name="iconDeleteAccount" /></q-item-section>
+			</q-item>
 		</section>
 	</div>
 </template>
@@ -180,6 +201,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { useCardsStore } from '@/stores/cards'
 import { useProfilesStore } from '@/stores/profiles'
+import { Dialog } from 'quasar'
 import { computed, ref, watch } from 'vue'
 import snackBar from '@/services/snackBar'
 import { MAX_PITCH } from '@/helpers/profiles'
@@ -189,18 +211,14 @@ import { isDemo } from '@/services/demo'
 import { confirm } from '@/services/confirm'
 import { buildCardsExport, getExportFileName } from '@/helpers/cardExport'
 import { saveFile } from '@/services/saveFile'
-import { languages } from '@/common/languages'
+import { getTestPhrase, languages } from '@/common/languages'
 import { getSavedTheme, setTheme, themeOptions } from '@/services/theme'
-import { iconDelete, iconExpandMore, iconExport, iconLogout, iconReload } from '@/common/icons'
+import { iconDelete, iconDeleteAccount, iconExpandMore, iconExport, iconLogout, iconPrivacy, iconReload } from '@/common/icons'
 import { getStudyModeLabel } from '@/common/studyModes'
+import DeleteAccountDialog from '@/components/DeleteAccountDialog/DeleteAccountDialog.vue'
+import PrivacyDialog from '@/components/PrivacyDialog/PrivacyDialog.vue'
 import SpeakButton from '@/components/SpeakButton/SpeakButton.vue'
 import StudyModeSheet from '@/components/StudyModeSheet/StudyModeSheet.vue'
-
-const initialTexts = {
-	en: "This text is for checking the current speaker's voice",
-	it: "Questo testo serve per controllare la voce dell'attuale oratore",
-	fr: 'Ce texte sert à vérifier la voix actuelle'
-}
 
 const speakStore = useSpeakStore()
 const settingsStore = useSettingsStore()
@@ -212,7 +230,7 @@ const profilesStore = useProfilesStore()
 const modeSheetRef = ref(null)
 const theme = ref(getSavedTheme())
 const accountName = computed(() => authStore.user?.displayName || authStore.user?.email || '')
-const text = ref(initialTexts[speakStore.currentLanguage])
+const text = ref(getTestPhrase(speakStore.currentLanguage))
 
 const exportCards = async () => {
 	const { allCards } = cardsStore
@@ -229,7 +247,7 @@ const reloadApp = () => {
 watch(
 	() => speakStore.currentLanguage,
 	(lang) => {
-		text.value = initialTexts[lang]
+		text.value = getTestPhrase(lang)
 	}
 )
 

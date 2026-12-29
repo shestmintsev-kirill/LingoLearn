@@ -4,12 +4,13 @@ const normalize = (text) =>
 		.normalize('NFC')
 		.toLowerCase()
 		.replace(/[’‘ʼ`´]/g, "'")
-		.replace(/[.,!?…;:"«»“”()]/g, ' ')
+		.replace(/[.,!?¿¡…;:"«»“”„()]/g, ' ')
 		.replace(/\s+/g, ' ')
 		.trim()
 
-const removeAccents = (text) => text.normalize('NFD').replace(/\p{M}/gu, '')
-const removeArticle = (text) => text.replace(/^(?:(?:the|an?|to|les?|la|une?|des|il|lo|gli|i|uno|una)\s+|(?:l|un)'\s*)(?=.)/, '')
+const removeAccents = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/ß/g, 'ss')
+const ARTICLES = ['the|an?|to', 'les?|la|une?|des', 'il|lo|gli|i|uno|una', 'el|los|las|unos|unas', 'der|die|das|den|dem|eine?|einen'].join('|')
+const removeArticle = (text) => text.replace(new RegExp(`^(?:(?:${ARTICLES})\\s+|(?:l|un)'\\s*)(?=.)`), '')
 
 /** What may be typed: "grey / gray" is any of the two, "colour (noun)" also works without the note */
 const getVariants = (word) => {

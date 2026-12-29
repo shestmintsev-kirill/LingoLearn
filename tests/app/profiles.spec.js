@@ -40,7 +40,8 @@ describe('profiles', () => {
 		await user.click(screen.getByText('Add profile'))
 		const form = await dialog()
 		await user.type(form.getByLabelText('Name *'), ' Français ')
-		await user.click(form.getByRole('button', { name: 'French' }))
+		await user.click(form.getByLabelText('Language you learn'))
+		await user.click(await screen.findByRole('option', { name: 'French' }))
 		await user.click(form.getByRole('button', { name: 'Create' }))
 		await screen.findByText('No cards yet')
 

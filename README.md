@@ -18,10 +18,11 @@ Flashcards for learning foreign words. You add the words, the app decides when t
 - **Three ways to study**: word first, both sides at random, or typing the word with a check that tells a typo from a mistake.
 - **Hard words** you keep forgetting are gathered in one place and can be practiced at any time.
 - **Reading aloud** of words and examples, with a choice of voice, speed and pitch.
-- **Profiles** for English, Italian and French, each with its own cards and settings.
+- **Profiles** for English, French, German, Italian and Spanish, each with its own cards and settings.
 - **Topics** to group cards and learn only one of them at a time.
 - **Undo** of the last answer, swipes, keyboard control, light and dark themes.
 - **Import and export** of cards as JSON.
+- **Your data is yours**: a plain page about what is stored, and an account that can be deleted with everything in it.
 - **A streak** and a chart of the last seven days.
 
 ## How it is built

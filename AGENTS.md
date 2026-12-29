@@ -23,6 +23,7 @@ Before you call a change done, run the tests, lint and build. Look at visual cha
 - `src/stores` — Pinia stores. Only they write to Firestore. `cards.js` keeps all cards of the account and filters them by the active profile. `settings.js` holds the settings of the open profile, `speak.js` reads aloud.
 - `src/views` — screens. `Layout.vue` switches them by `?page=`, the router has a single route. A study session is `Cards/useStudySession.js` (the queue, answers, undo) and `Cards/sessionSources.js` (what differs between the usual session and a practice); `Cards.vue` only shows it.
 - `src/composables/useCardDialogs.js` — adding, editing, deleting and resetting a card with its windows and messages. `src/services/confirm.js` — a yes or no question.
+- `src/common/languages.js` — languages to learn. Articles of a new one go to `typedAnswer.js`.
 - `src/components` — dialogs and shared parts. `src/common/icons.js` — every icon under its own name.
 - `src/styles/theme.scss` — colors of both themes as CSS variables.
 - `tests/unit` — helpers and services, `tests/app` — the whole app, `tests/rules` — access to Firestore, `tests/support` — replacements for Firebase and the browser.
@@ -41,6 +42,8 @@ Data in Firestore: cards in `users/{uid}/cards/{id}`, profiles and settings in `
 - **The app only suggests** whether a typed word is right, the answer is the user's: "Again" or "Got it".
 - **The app works offline.** The promise of a Firestore write waits for the server, offline it never resolves. Wrap writes in `applyWrite` and reads in `loadDoc`. An empty cache is not an empty account.
 - **The demo sends nothing** (`src/services/demo.js`, opened by the button on the login screen or by `?demo`): it has its own Firestore in memory with a made-up project and no network. Whatever talks to the server past `db` must check `isDemo()`.
+- **Deleting an account removes everything about the user** (`deleteAccount` in `stores/auth.js`): new data in Firestore must be added to `deleteUserData`, a key in `localStorage` must look like `name_{uid}…`. If the app starts to store or send something new, update `PrivacyDialog.vue`.
+- **A user passed to Firebase Auth goes through `toRaw`**: Firebase compares it with its own object, and vuefire keeps a proxy.
 - **Listen to Firestore with `subscribe`**, not `onSnapshot`: after an error Firestore drops a listener for good.
 - **The account may be open on several devices.** Cards and profiles come live, but which profile is open is up to each device.
 - **Report handled errors with `reportError(error, 'place')`**, it goes to Google Analytics. Never send the text of an error: it may quote a card.

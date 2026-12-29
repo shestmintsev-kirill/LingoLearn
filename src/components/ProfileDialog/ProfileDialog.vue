@@ -19,13 +19,13 @@
 					lazy-rules
 					:rules="[(val) => !!val?.trim() || 'Please type a name']"
 				/>
-				<div class="q-mt-md q-mb-sm">Language you learn</div>
-				<q-btn-toggle
+				<q-select
 					v-model="lang"
-					class="segmented"
-					spread
-					unelevated
-					:ripple="false"
+					outlined
+					emit-value
+					map-options
+					class="q-mt-md"
+					label="Language you learn"
 					:options="languages"
 				/>
 				<div class="row items-center q-mt-lg">

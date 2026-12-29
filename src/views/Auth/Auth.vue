@@ -96,15 +96,23 @@
 				label="Try without an account"
 				@click="startDemo"
 			/>
+			<q-btn
+				flat
+				class="full-width auth__privacy"
+				label="How your data is used"
+				@click="Dialog.create({ component: PrivacyDialog })"
+			/>
 		</div>
 	</main>
 </template>
 
 <script setup>
 import { useAuthStore } from '@/stores/auth'
+import { Dialog } from 'quasar'
 import { computed, ref } from 'vue'
 import { iconHidden, iconVisible } from '@/common/icons'
 import { startDemo } from '@/services/demo'
+import PrivacyDialog from '@/components/PrivacyDialog/PrivacyDialog.vue'
 
 const authStore = useAuthStore()
 
@@ -237,6 +245,12 @@ const onForgotPassword = () => authStore.sendPasswordReset(email.value)
 	&__demo {
 		margin-top: 12px;
 		background: var(--c-hero-soft);
+	}
+
+	&__privacy {
+		min-height: 44px;
+		margin-top: 4px;
+		font-size: 14px;
 	}
 
 	&__google {

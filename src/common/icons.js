@@ -12,6 +12,8 @@ export {
 	symRoundedLocalFireDepartment as iconStreak,
 	symRoundedLogout as iconLogout,
 	symRoundedMic as iconMic,
+	symRoundedPersonRemove as iconDeleteAccount,
+	symRoundedShield as iconPrivacy,
 	symRoundedMoreVert as iconMore,
 	symRoundedRemove as iconPartial,
 	symRoundedRefresh as iconReload,

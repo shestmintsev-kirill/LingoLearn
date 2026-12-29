@@ -1,5 +1,5 @@
 import { db } from '@/plugins/firebase'
-import { userCardDoc, userCardsCollection } from '@/helpers/firestoreUser'
+import { BATCH_LIMIT, userCardDoc, userCardsCollection } from '@/helpers/firestoreUser'
 import { addDoc, deleteDoc, doc, updateDoc, writeBatch } from 'firebase/firestore'
 import { defineStore, storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
@@ -14,8 +14,6 @@ import { applyWrite } from '@/helpers/offline'
 import { getCardState, getNewProgress, isHardCard, orderForStudy } from '@/helpers/cardSchedule'
 import { pickSessionCardIds } from '@/helpers/studySession'
 import { filterCardsByProfile, getCardsOwnedByProfile, sessionStorageKey } from '@/helpers/profiles'
-
-const BATCH_LIMIT = 500
 
 export const useCardsStore = defineStore('cards', () => {
 	const authStore = useAuthStore()

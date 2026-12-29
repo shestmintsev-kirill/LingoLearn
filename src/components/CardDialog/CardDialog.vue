@@ -138,6 +138,7 @@ import { getCardTopics, isSameTopics, normalizeTopics } from '@/helpers/topics'
 import { getWordKey } from '@/helpers/text'
 import $snackBar from '@/services/snackBar'
 import { iconClose, iconCopy, iconMic } from '@/common/icons'
+import { getLocale } from '@/common/languages'
 
 defineEmits([...useDialogPluginComponent.emits])
 const props = defineProps({
@@ -151,12 +152,7 @@ const settingsStore = useSettingsStore()
 const cardsStore = useCardsStore()
 const topicsStore = useTopicsStore()
 const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } = useDialogPluginComponent()
-const speechRecognitionLangMap = {
-	en: 'en-US',
-	it: 'it-IT',
-	fr: 'fr-FR'
-}
-const recognitionLang = computed(() => speechRecognitionLangMap[settingsStore.lang] || 'en-US')
+const recognitionLang = computed(() => getLocale(settingsStore.lang))
 const {
 	isSupported,
 	isListening,

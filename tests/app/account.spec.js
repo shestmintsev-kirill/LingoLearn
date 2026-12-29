@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/dom'
 import { describe, expect, it, vi } from 'vitest'
-import { button, cardsPath, click, confirmIn, listCards, makeProfile, openApp, readSettings, seedAccount, setConnection, settingsPath, testUser } from '../support/app'
+import { button, cardsPath, click, confirmIn, dialog, listCards, makeProfile, openApp, readSettings, readStats, seedAccount, setConnection, settingsPath, testUser } from '../support/app'
 import * as auth from '../support/fakeAuth'
 import { fakeDb } from '../support/fakeFirestore'
 
@@ -126,6 +126,94 @@ describe('logout', () => {
 		await logout()
 		expect(fakeDb.isCached(`${cardsPath}/dog`)).toBe(true)
 	})
+})
+
+describe('deleting the account', () => {
+	const seed = () => {
+		seedAccount({ cards: Object.fromEntries(Array.from({ length: 510 }, (_, index) => [`word${index}`, {}])) })
+		fakeDb.seed({ 'users/u1/stats/2026': { days: {} }, 'users/u2/cards/cat': { word: 'cat' }, 'settings/u2': {} })
+	}
+	const openDeletion = async ({ account = testUser } = {}) => {
+		const reload = vi.fn()
+		vi.stubGlobal('location', { href: location.href, pathname: '/', search: '', hash: '', reload })
+		const { user } = await openApp({ page: 'Settings', user: account })
+		await user.click(await screen.findByText('Delete account'))
+		return { user, form: await dialog(), reload }
+	}
+	const submit = (user, form) => user.click(form.getByRole('button', { name: 'Delete account' }))
+
+	it('removes everything of this account and nothing of others', async () => {
+		seed()
+		localStorage.setItem('processedCards_u1_italian', '{}')
+		localStorage.setItem('processedCards_u2', '{}')
+		let left
+		auth.deleteUser.mockImplementationOnce(async () => {
+			left = [listCards(), readStats(), readSettings()]
+			auth.currentUser.value = null
+		})
+		const { user, form, reload } = await openDeletion()
+		form.getByText(/510 cards/)
+		await user.type(form.getByLabelText('Password'), 'secret123')
+		await submit(user, form)
+
+		await waitFor(() => expect(reload).toHaveBeenCalled())
+		expect(auth.reauthenticateWithCredential).toHaveBeenCalledWith(testUser, { email, password: 'secret123' })
+		expect(left).toEqual([[], [], undefined]) // the data goes before the login
+		expect(readSettings()).toBeUndefined()
+		expect(fakeDb.read('users/u2/cards/cat')).toEqual({ word: 'cat' })
+		expect(fakeDb.read('settings/u2')).toEqual({})
+		expect(fakeDb.isCached(`${cardsPath}/word1`)).toBe(false)
+		expect(Object.keys(localStorage).filter((key) => key.startsWith('processedCards'))).toEqual(['processedCards_u2'])
+	})
+
+	it('asks a Google user to confirm with Google instead of a password', async () => {
+		seed()
+		const account = { ...testUser, providerData: [{ providerId: 'google.com' }] }
+		const { user, form, reload } = await openDeletion({ account })
+		expect(form.queryByLabelText('Password')).toBeNull()
+		await submit(user, form)
+		await waitFor(() => expect(reload).toHaveBeenCalled())
+		expect(auth.reauthenticateWithPopup).toHaveBeenCalledWith(account, expect.anything())
+		expect(listCards()).toEqual([])
+	})
+
+	it('loses nothing if the password is wrong', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {})
+		seed()
+		auth.reauthenticateWithCredential.mockRejectedValueOnce({ code: 'auth/invalid-credential' })
+		const { user, form } = await openDeletion()
+		await user.type(form.getByLabelText('Password'), 'wrong123')
+		await submit(user, form)
+		await screen.findByText('Incorrect password')
+		expect(listCards()).toHaveLength(510)
+		expect(auth.deleteUser).not.toHaveBeenCalled()
+	})
+
+	it('keeps the login if the cards could not be deleted', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {})
+		seed()
+		const { user, form, reload } = await openDeletion()
+		await user.type(form.getByLabelText('Password'), 'secret123')
+		auth.reauthenticateWithCredential.mockImplementationOnce(async () => setConnection(false))
+		await submit(user, form)
+		await screen.findByText(/The account was not deleted/)
+		expect(auth.deleteUser).not.toHaveBeenCalled()
+		expect(reload).not.toHaveBeenCalled()
+		expect(listCards()).toHaveLength(510)
+	})
+
+	it('is not offered in the demo', async () => {
+		sessionStorage.setItem('isDemo', 'true')
+		await openApp({ page: 'Settings' })
+		await screen.findByText('Your data')
+		expect(screen.queryByText('Delete account')).toBeNull()
+	})
+})
+
+it('what is stored about a user can be read before signing up', async () => {
+	const { user } = await openApp({ user: null })
+	await click(user, 'How your data is used')
+	await (await dialog()).findByText(/Google Firebase/)
 })
 
 describe('when the server refuses to send the cards', () => {

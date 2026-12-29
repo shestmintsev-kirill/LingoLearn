@@ -11,6 +11,7 @@ describe('a typed word', () => {
 		['grey / gray', 'grey / gray'],
 		['colour', 'colour (noun)'],
 		['colour noun', 'colour (noun)'],
+		['qué tal', '¿Qué tal?'],
 		['e\u0301te\u0301', 'été'] // the same letters typed another way
 	])('"%s" is right for "%s"', (typed, word) => expect(checkAnswer(typed, word)).toBe('right'))
 
@@ -21,7 +22,12 @@ describe('a typed word', () => {
 		['amica', "l'amica"],
 		['kitchne', 'kitchen'],
 		['beautifull', 'beautiful'],
-		['go', 'to go']
+		['go', 'to go'],
+		['el casa', 'la casa'],
+		['nina', 'la niña'],
+		['hund', 'der Hund'],
+		['das Katze', 'die Katze'],
+		['strasse', 'die Straße']
 	])('"%s" is almost "%s"', (typed, word) => expect(checkAnswer(typed, word)).toBe('close'))
 
 	it.each([
@@ -29,6 +35,7 @@ describe('a typed word', () => {
 		['?', 'dog'],
 		['dig', 'dog'],
 		['la', 'la maison'],
+		['der', 'der Hund'],
 		['chicken', 'kitchen'],
 		['grey', 'dog / cat'],
 		['dog', '']

@@ -10,6 +10,7 @@ const FIREBASE_AUTH_MESSAGES = {
 	'auth/network-request-failed': 'Network error. Check your connection',
 	'auth/popup-closed-by-user': 'Sign-in cancelled',
 	'auth/popup-blocked': 'Pop-up blocked. Allow pop-ups for this site',
+	'auth/user-mismatch': 'This is another Google account. Choose the one you use here',
 	'auth/missing-email': 'Enter your email address'
 }
 

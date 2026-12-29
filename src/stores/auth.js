@@ -1,10 +1,14 @@
 import { db } from '@/plugins/firebase'
 import { reportError } from '@/services/errorReport'
 import snackBar from '@/services/snackBar'
-import { userCardsCollection, userSettingsDoc } from '@/helpers/firestoreUser'
+import { BATCH_LIMIT, userCardsCollection, userSettingsDoc, userStatsCollection } from '@/helpers/firestoreUser'
 import {
 	createUserWithEmailAndPassword,
+	deleteUser,
+	EmailAuthProvider,
 	GoogleAuthProvider,
+	reauthenticateWithCredential,
+	reauthenticateWithPopup,
 	sendEmailVerification,
 	sendPasswordResetEmail,
 	signInWithEmailAndPassword,
@@ -20,14 +24,18 @@ import {
 	getDocsFromServer,
 	setDoc,
 	terminate,
-	waitForPendingWrites
+	waitForPendingWrites,
+	writeBatch
 } from 'firebase/firestore'
+import { clearDeviceTraces } from '@/helpers/deviceTraces'
 import { removeWordsFromSessions } from '@/helpers/savedSession'
 import { withTimeout } from '@/helpers/offline'
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref, toRaw } from 'vue'
 import { useCurrentUser, useFirebaseAuth } from 'vuefire'
 import { demoUser, isDemo, leaveDemo } from '@/services/demo'
+
+const DELETE_WAIT_MS = 30 * 1000
 
 // An emoji instead of a translation: the user's native language is unknown
 const welcomeCard = {
@@ -42,6 +50,7 @@ export const useAuthStore = defineStore('auth', () => {
 	const auth = useFirebaseAuth()
 	const googleAuthProvider = new GoogleAuthProvider()
 	const user = isDemo() ? ref(demoUser) : useCurrentUser()
+	const isGoogleUser = computed(() => Boolean(user.value?.providerData?.some(({ providerId }) => providerId === 'google.com')))
 
 	const signWithGoogle = async () => {
 		try {
@@ -107,6 +116,45 @@ export const useAuthStore = defineStore('auth', () => {
 			snackBar.error('Something went wrong')
 		}
 	}
+	/** Unlike other writes, waits for the server: the login must not be deleted before the data */
+	const deleteUserData = async (uid) => {
+		const [cards, stats] = await Promise.all([userCardsCollection(uid), userStatsCollection(uid)].map(getDocsFromServer))
+		// The settings go last: if something fails, the account can still be opened and deleted again
+		const refs = [...[...cards.docs, ...stats.docs].map((snap) => snap.ref), userSettingsDoc(uid)]
+		for (let i = 0; i < refs.length; i += BATCH_LIMIT) {
+			const batch = writeBatch(db)
+			refs.slice(i, i + BATCH_LIMIT).forEach((ref) => batch.delete(ref))
+			const isDeleted = await withTimeout(batch.commit().then(() => true), DELETE_WAIT_MS, false)
+			if (!isDeleted) throw Object.assign(new Error('No answer from the server'), { code: 'unavailable' })
+		}
+	}
+	/** Firebase deletes only those who have just proved who they are, so it is asked before anything is lost */
+	const confirmIdentity = async (account, password) => {
+		try {
+			if (isGoogleUser.value) await reauthenticateWithPopup(account, googleAuthProvider)
+			else await reauthenticateWithCredential(account, EmailAuthProvider.credential(account.email, password))
+		} catch (error) {
+			reportError(error, 'auth.confirm')
+			snackBar.error(error?.code === 'auth/invalid-credential' ? 'Incorrect password' : getFirebaseAuthErrorMessage(error))
+			throw error
+		}
+	}
+	const deleteAccount = async (password) => {
+		const account = toRaw(user.value) // Firebase compares it with its own object
+		const { uid } = account
+		await confirmIdentity(account, password)
+		try {
+			await deleteUserData(uid)
+			await deleteUser(account)
+		} catch (error) {
+			reportError(error, 'auth.delete')
+			snackBar.error('The account was not deleted. Check the connection and try again')
+			throw error
+		}
+		clearDeviceTraces(uid)
+		await clearLocalData().catch(console.warn)
+		location.reload()
+	}
 	/** Gives a new account its first card, once: a user who has deleted all cards does not need it back */
 	const createUserCollection = async () => {
 		if (isDemo()) {
@@ -129,11 +177,13 @@ export const useAuthStore = defineStore('auth', () => {
 
 	return {
 		user,
+		isGoogleUser,
 		createUserCollection,
 		signWithGoogle,
 		signInWithEmail,
 		registerWithEmail,
 		sendPasswordReset,
-		logout
+		logout,
+		deleteAccount
 	}
 })

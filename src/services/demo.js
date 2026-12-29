@@ -1,3 +1,5 @@
+import { clearDeviceTraces } from '@/helpers/deviceTraces'
+
 const FLAG = 'isDemo'
 
 /**
@@ -11,13 +13,6 @@ if (new URLSearchParams(window.location.search).has('demo')) sessionStorage.setI
 
 export const isDemo = () => sessionStorage.getItem(FLAG) === 'true'
 
-/** An unfinished session, the topic and the size of a session are remembered on the device */
-export const clearDemoTraces = () => {
-	Object.keys(localStorage)
-		.filter((key) => key.split('_')[1] === demoUser.uid)
-		.forEach((key) => localStorage.removeItem(key))
-}
-
 // The database is chosen when the app loads, so both ways go through a reload
 export const startDemo = () => {
 	sessionStorage.setItem(FLAG, 'true')
@@ -25,7 +20,7 @@ export const startDemo = () => {
 }
 
 export const leaveDemo = () => {
-	clearDemoTraces()
+	clearDeviceTraces(demoUser.uid)
 	sessionStorage.clear()
 	window.location.assign('/')
 }

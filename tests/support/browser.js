@@ -5,7 +5,9 @@ export const voices = [
 	{ name: 'Bob', lang: 'en-US' },
 	{ name: 'Carla', lang: 'it-IT' },
 	{ name: 'Dario', lang: 'it-IT' },
-	{ name: 'Elise', lang: 'fr-FR' }
+	{ name: 'Elise', lang: 'fr-FR' },
+	{ name: 'Franz', lang: 'de-DE' },
+	{ name: 'Gloria', lang: 'es-ES' }
 ]
 
 /** Texts read aloud, the last one is being read until it is stopped */

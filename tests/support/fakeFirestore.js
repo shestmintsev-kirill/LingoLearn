@@ -38,6 +38,7 @@ const mergeInto = (target, patch) => {
 }
 
 const makeSnapshot = (path) => ({
+	ref: { path },
 	id: path.split('/').at(-1),
 	exists: () => docs.has(path),
 	data: () => clone(docs.get(path)),
