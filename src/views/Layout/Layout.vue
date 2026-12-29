@@ -37,7 +37,21 @@
 			</transition>
 		</main>
 		<div
-			v-if="!isLoading && !isOnline"
+			v-if="isDemoShown"
+			class="shell__demo"
+		>
+			Demo: nothing is saved
+			<q-btn
+				flat
+				dense
+				no-caps
+				class="shell__demo-leave"
+				label="Sign up"
+				@click="authStore.logout()"
+			/>
+		</div>
+		<div
+			v-else-if="!isLoading && !isOnline && !isDemo()"
 			class="shell__offline"
 			role="status"
 		>
@@ -83,6 +97,7 @@ import { useTabsStore } from '@/stores/tabs'
 import { useCardsStore } from '@/stores/cards'
 import { useAuthStore } from '@/stores/auth'
 import { useProfilesStore } from '@/stores/profiles'
+import { isDemo } from '@/services/demo'
 import { reportError } from '@/services/errorReport'
 import snackBar from '@/services/snackBar'
 import { iconCards, iconLearn, iconSettings } from '@/common/icons'
@@ -110,6 +125,7 @@ const isOnline = useOnline()
 // The study screen picks cards for a session as it opens, so the cards must be there
 const isLoading = computed(() => isProfileLoading.value || !cardsStore.isLoaded)
 const scrollRef = ref(null)
+const isDemoShown = computed(() => isDemo() && !isLoading.value && tabsStore.tab !== 'Cards')
 
 const dueCount = computed(() => cardsStore.getToLearnCards.length)
 
@@ -131,7 +147,7 @@ const load = async () => {
 	speakStore.setSpeechSynthesis()
 	isProfileLoading.value = false
 	// Asks the browser not to evict the saved cards when the device runs low on space
-	navigator.storage?.persist?.().catch(() => {})
+	if (!isDemo()) navigator.storage?.persist?.().catch(() => {})
 }
 
 const retry = () => {
@@ -190,6 +206,25 @@ onMounted(load)
 	font-size: 14px;
 	font-weight: 500;
 	text-align: center;
+}
+
+.shell__demo {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	padding: 0 16px;
+	background: var(--c-sun);
+	color: var(--c-sun-ink);
+	font-size: 14px;
+	font-weight: 500;
+}
+
+.shell__demo-leave {
+	min-height: 44px;
+	font-weight: 700;
+	text-decoration: underline;
 }
 
 .tab-bar {

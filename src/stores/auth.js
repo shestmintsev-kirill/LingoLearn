@@ -25,7 +25,9 @@ import {
 import { removeWordsFromSessions } from '@/helpers/savedSession'
 import { withTimeout } from '@/helpers/offline'
 import { defineStore } from 'pinia'
+import { ref } from 'vue'
 import { useCurrentUser, useFirebaseAuth } from 'vuefire'
+import { demoUser, isDemo, leaveDemo } from '@/services/demo'
 
 // An emoji instead of a translation: the user's native language is unknown
 const welcomeCard = {
@@ -39,7 +41,7 @@ const welcomeCard = {
 export const useAuthStore = defineStore('auth', () => {
 	const auth = useFirebaseAuth()
 	const googleAuthProvider = new GoogleAuthProvider()
-	const user = useCurrentUser()
+	const user = isDemo() ? ref(demoUser) : useCurrentUser()
 
 	const signWithGoogle = async () => {
 		try {
@@ -94,6 +96,7 @@ export const useAuthStore = defineStore('auth', () => {
 		await clearIndexedDbPersistence(db)
 	}
 	const logout = async () => {
+		if (isDemo()) return leaveDemo()
 		try {
 			removeWordsFromSessions(user.value.uid)
 			await clearLocalData().catch(console.warn)
@@ -106,6 +109,10 @@ export const useAuthStore = defineStore('auth', () => {
 	}
 	/** Gives a new account its first card, once: a user who has deleted all cards does not need it back */
 	const createUserCollection = async () => {
+		if (isDemo()) {
+			const { fillDemoAccount } = await import('@/services/demoAccount')
+			return fillDemoAccount()
+		}
 		const { uid } = user.value
 		const settingsRef = userSettingsDoc(uid)
 		// The name is left from the time when cards were also moved here from an older place

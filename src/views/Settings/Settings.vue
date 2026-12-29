@@ -31,7 +31,7 @@
 				flat
 				class="icon-btn"
 				:icon="iconLogout"
-				aria-label="Log out"
+				:aria-label="isDemo() ? 'Leave the demo' : 'Log out'"
 				@click="logout"
 			/>
 		</section>
@@ -185,6 +185,7 @@ import snackBar from '@/services/snackBar'
 import { MAX_PITCH } from '@/helpers/profiles'
 import { dropSession } from '@/helpers/savedSession'
 import { countCards } from '@/helpers/text'
+import { isDemo } from '@/services/demo'
 import { confirm } from '@/services/confirm'
 import { buildCardsExport, getExportFileName } from '@/helpers/cardExport'
 import { saveFile } from '@/services/saveFile'
@@ -244,7 +245,7 @@ const confirmCleanState = async () => {
 }
 
 const logout = async () => {
-	if (await confirm({ title: 'Log out?', ok: 'Log out', color: 'primary' })) await authStore.logout()
+	if (isDemo() || await confirm({ title: 'Log out?', ok: 'Log out', color: 'primary' })) await authStore.logout()
 }
 </script>
 

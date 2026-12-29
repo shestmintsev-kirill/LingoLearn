@@ -90,6 +90,12 @@
 					</q-btn>
 				</template>
 			</div>
+			<q-btn
+				flat
+				class="full-width btn-large auth__demo"
+				label="Try without an account"
+				@click="startDemo"
+			/>
 		</div>
 	</main>
 </template>
@@ -98,6 +104,7 @@
 import { useAuthStore } from '@/stores/auth'
 import { computed, ref } from 'vue'
 import { iconHidden, iconVisible } from '@/common/icons'
+import { startDemo } from '@/services/demo'
 
 const authStore = useAuthStore()
 
@@ -225,6 +232,11 @@ const onForgotPassword = () => authStore.sendPasswordReset(email.value)
 			height: 1px;
 			background: var(--c-line);
 		}
+	}
+
+	&__demo {
+		margin-top: 12px;
+		background: var(--c-hero-soft);
 	}
 
 	&__google {

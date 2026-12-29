@@ -1,5 +1,6 @@
 import { getDoc, getDocFromCache } from 'firebase/firestore'
 import { reportError } from '@/services/errorReport'
+import { isDemo } from '@/services/demo'
 import snackBar from '@/services/snackBar'
 
 const SERVER_WAIT_MS = 2500
@@ -25,7 +26,7 @@ export const applyWrite = async (writing) => {
 		snackBar.error('Some changes were not saved')
 	})
 	try {
-		await withTimeout(handled, navigator.onLine ? SERVER_WAIT_MS : 0)
+		await withTimeout(handled, navigator.onLine && !isDemo() ? SERVER_WAIT_MS : 0)
 	} finally {
 		isWaiting = false
 	}

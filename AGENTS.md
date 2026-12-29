@@ -40,6 +40,7 @@ Data in Firestore: cards in `users/{uid}/cards/{id}`, profiles and settings in `
 - **No words in `localStorage`**: a saved session holds only ids and marks, see `toQueuedCard`. Its field names are old, saved sessions depend on them.
 - **The app only suggests** whether a typed word is right, the answer is the user's: "Again" or "Got it".
 - **The app works offline.** The promise of a Firestore write waits for the server, offline it never resolves. Wrap writes in `applyWrite` and reads in `loadDoc`. An empty cache is not an empty account.
+- **The demo sends nothing** (`src/services/demo.js`, opened by the button on the login screen or by `?demo`): it has its own Firestore in memory with a made-up project and no network. Whatever talks to the server past `db` must check `isDemo()`.
 - **Listen to Firestore with `subscribe`**, not `onSnapshot`: after an error Firestore drops a listener for good.
 - **The account may be open on several devices.** Cards and profiles come live, but which profile is open is up to each device.
 - **Report handled errors with `reportError(error, 'place')`**, it goes to Google Analytics. Never send the text of an error: it may quote a card.

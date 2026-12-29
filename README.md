@@ -4,7 +4,7 @@
 
 Flashcards for learning foreign words. You add the words, the app decides when to show each one again, just before you forget it. It is a PWA: it installs on a phone and works offline.
 
-**[Open the app](https://english-app-pwa.web.app)** (sign in with Google or an email)
+**[Try the demo](https://english-app-pwa.web.app/?demo)** without an account, or **[open the app](https://english-app-pwa.web.app)** and sign in with Google or an email.
 
 | Start | Study | Type the word |
 | :---: | :---: | :---: |
@@ -35,6 +35,7 @@ Some of the more interesting parts:
 - **Scheduling.** [`cardSchedule.js`](src/helpers/cardSchedule.js) keeps the memory state of a card on the card itself. Cards answered before FSRS was added move to it without losing progress.
 - **A session as a separate module.** [`useStudySession.js`](src/views/Cards/useStudySession.js) holds the queue, answers and undo. A usual session and a practice differ only in their [source of cards](src/views/Cards/sessionSources.js).
 - **The iOS keyboard** opens only for a focus made during a tap. [`keyboard.js`](src/helpers/keyboard.js) holds it open until the next card is on the screen.
+- **A demo without a server.** [It](src/services/demo.js) is the same app on a Firestore that lives in memory with the network turned off, so a visitor can change anything and nothing is sent.
 - **Private error reports.** They never include the text of an error, because it may quote a card.
 
 ## Tests
