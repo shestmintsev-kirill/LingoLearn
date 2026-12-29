@@ -24,3 +24,6 @@ pnpm-debug.log*
 
 # Firebase CLI cache
 .firebase
+
+# Firebase emulator
+*-debug.log

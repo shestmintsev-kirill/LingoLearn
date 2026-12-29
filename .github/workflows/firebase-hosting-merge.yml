@@ -6,6 +6,15 @@ name: Deploy to Firebase Hosting on merge
   push:
     branches:
       - master
+
+permissions:
+  contents: read
+
+# One deploy at a time, so an older version never lands on top of a newer one
+concurrency:
+  group: production
+  cancel-in-progress: false
+
 jobs:
   build_and_deploy:
     runs-on: ubuntu-latest
@@ -15,7 +24,12 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci && npm run test:unit && npm run build
+      # The Firestore emulator needs Java 25
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: npm ci && npm run lint && npm run test:unit && npm run test:rules && npm run build
         env:
           VUE_APP_FIREBASE_API_KEY: ${{ secrets.VUE_APP_FIREBASE_API_KEY }}
       # SA needs: roles/firebasehosting.admin, roles/firebaserules.admin (Rules API test on deploy)
@@ -25,4 +39,4 @@ jobs:
       - name: Deploy Hosting and Firestore rules
         run: |
           set -euo pipefail
-          npx -y firebase-tools@latest deploy --only hosting,firestore:rules --project english-app-pwa --non-interactive
+          npm run firebase -- deploy --only hosting,firestore:rules --project english-app-pwa --non-interactive

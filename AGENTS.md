@@ -11,6 +11,7 @@ Node 26 is required (`nvm use` reads `.nvmrc`).
 | `npm run serve` | dev server, **works with the production Firestore** |
 | `npm run test:unit` | all tests, about 10 s |
 | `npx vitest run tests/app/study.spec.js` | one file; add `-t "part of the name"` for one test |
+| `npm run test:rules` | tests of `firestore.rules` in the Firebase emulator, needs Java 25 |
 | `npm run lint` | ESLint, must give no warnings |
 | `npm run build` | production build into `dist` |
 
@@ -18,12 +19,12 @@ Before you call a change done, run the tests, lint and build. Look at visual cha
 
 ## Where things are
 
-- `src/helpers` — logic without UI: `cardSchedule.js` (when a card is due), `learnQueue.js` and `studySession.js` (a session), `profiles.js`, `bulkImport.js` and `cardExport.js`, `offline.js`.
+- `src/helpers` — logic without UI: `cardSchedule.js` (when a card is due), `learnQueue.js` and `studySession.js` (a session), `profiles.js`, `bulkImport.js` and `cardExport.js`, `offline.js`, `liveData.js` (live updates that survive errors).
 - `src/stores` — Pinia stores. Only they write to Firestore. `cards.js` keeps all cards of the account and filters them by the active profile.
 - `src/views` — screens. `Layout.vue` switches them by `?page=`, the router has a single route.
 - `src/components` — dialogs and shared parts. `src/common/icons.js` — every icon under its own name.
 - `src/styles/theme.scss` — colors of both themes as CSS variables.
-- `tests/unit` — helpers and services, `tests/app` — the whole app, `tests/support` — replacements for Firebase and the browser.
+- `tests/unit` — helpers and services, `tests/app` — the whole app, `tests/rules` — access to Firestore, `tests/support` — replacements for Firebase and the browser.
 
 Data in Firestore: cards in `users/{uid}/cards/{id}`, profiles and settings in `settings/{uid}`. Collections named after an email are left from old versions and are copied once at the first login.
 
@@ -32,6 +33,8 @@ Data in Firestore: cards in `users/{uid}/cards/{id}`, profiles and settings in `
 - **Cards are the user's work.** Do not lose or change them silently. Old cards may have no `profileId`, `stability`, `difficulty`, `isLapsed` or `example`, or have spaces around the word: the code must accept them.
 - **Learning rules** (levels, intervals, FSRS settings, what a mistake costs) change only with the owner's consent. It is FSRS-6 on purpose, see the comment in `cardSchedule.js`.
 - **The app works offline.** The promise of a Firestore write waits for the server, offline it never resolves. Wrap writes in `applyWrite` and reads in `loadDoc`. An empty cache is not an empty account.
+- **Listen to Firestore with `subscribe`**, not `onSnapshot`: after an error Firestore drops a listener for good.
+- **The account may be open on several devices.** Cards and profiles come live, but which profile is open is up to each device.
 - **A batch holds 500 writes** at most, split longer lists by `BATCH_LIMIT`.
 - **Installed apps must be able to update.** Do not rename `service-worker.js`, `manifest.json` or the `cacheId`. A new version starts only after the user presses "Update".
 - **`sass-embedded` stays on 1.x** until Vite supports 2.x.
@@ -65,10 +68,12 @@ expect(readCard('dog').level).toBe(4)
 - Wait with `findBy…` or `waitFor`. A fixed pause is only for checking that nothing happens.
 - Make sure a new test can fail: break the code for a moment and run it.
 
-Not covered by tests: `firestore.rules`, real voices, installing and updating the PWA. Check them by hand when you touch them.
+Changed `firestore.rules`? Run `npm run test:rules`. Without Java 25 say so: GitHub runs them before every deploy.
+
+Not covered by tests: real voices, installing and updating the PWA. Check them by hand when you touch them.
 
 ## Git and releases
 
 - Commit to `master`, no feature branches needed. Messages follow Conventional Commits (`feat:`, `fix:`, `build:` …) and explain why.
 - Do not add AI attribution lines such as `Co-Authored-By`.
-- **A push to `master` deploys to production**: GitHub Actions run the tests, build the app and deploy Hosting and Firestore rules. Commit or push only when the owner asks.
+- **A push to `master` deploys to production**: GitHub Actions run lint and all tests, build the app and deploy Hosting and Firestore rules. Commit or push only when the owner asks.
