@@ -9,6 +9,7 @@ import { useAuthStore } from './auth'
 import { useProfilesStore } from './profiles'
 import AddingCardDialog from '@/components/CardDialog/CardDialog.vue'
 import BulkImportDialog from '@/components/BulkImportDialog/BulkImportDialog.vue'
+import { reportError } from '@/services/errorReport'
 import $snackBar from '@/services/snackBar'
 import helpers from '@/helpers'
 import { subscribe } from '@/helpers/liveData'
@@ -130,7 +131,7 @@ export const useCardsStore = defineStore('cards', () => {
 
 			$snackBar.success(`Added ${words.length} ${words.length === 1 ? 'card' : 'cards'}`)
 		} catch (error) {
-			console.warn(error)
+			reportError(error, 'cards.import')
 			$snackBar.error('Something went wrong')
 			throw error
 		}
@@ -156,7 +157,7 @@ export const useCardsStore = defineStore('cards', () => {
 				}
 				$snackBar.success('Card removed')
 			} catch (error) {
-				console.warn(error)
+				reportError(error, 'cards.delete')
 				$snackBar.error('Something went wrong')
 			}
 		}

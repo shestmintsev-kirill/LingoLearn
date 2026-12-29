@@ -7,9 +7,13 @@ import { Quasar } from 'quasar'
 import quasarUserOptions from '@/plugins/quasar-user-options'
 import { firebaseApp } from '@/plugins/firebase'
 import { VueFire, VueFireAuth } from 'vuefire'
+import { watchErrors } from '@/services/errorReport'
 import '@/styles/main.scss'
 
-createApp(App)
+const app = createApp(App)
+watchErrors(app)
+
+app
 	.use(VueFire, {
 		firebaseApp,
 		modules: [VueFireAuth()]

@@ -1,4 +1,5 @@
 import { getDoc, getDocFromCache } from 'firebase/firestore'
+import { reportError } from '@/services/errorReport'
 import snackBar from '@/services/snackBar'
 
 const SERVER_WAIT_MS = 2500
@@ -20,7 +21,7 @@ export const applyWrite = async (writing) => {
 	let isWaiting = true
 	const handled = writing.catch((error) => {
 		if (isWaiting) throw error
-		console.warn(error)
+		reportError(error, 'firestore.write')
 		snackBar.error('Some changes were not saved')
 	})
 	try {

@@ -1,4 +1,5 @@
 import { db } from '@/plugins/firebase'
+import { reportError } from '@/services/errorReport'
 import snackBar from '@/services/snackBar'
 import { userCardsCollection, userSettingsDoc } from '@/helpers/firestoreUser'
 import {
@@ -43,7 +44,7 @@ export const useAuthStore = defineStore('auth', () => {
 		try {
 			await signInWithPopup(auth, googleAuthProvider)
 		} catch (error) {
-			console.warn(error)
+			reportError(error, 'auth.google')
 			snackBar.error(getFirebaseAuthErrorMessage(error))
 		}
 	}
@@ -52,7 +53,7 @@ export const useAuthStore = defineStore('auth', () => {
 		try {
 			await signInWithEmailAndPassword(auth, email.trim(), password)
 		} catch (error) {
-			console.warn(error)
+			reportError(error, 'auth.login')
 			snackBar.error(getFirebaseAuthErrorMessage(error))
 			throw error
 		}
@@ -64,7 +65,7 @@ export const useAuthStore = defineStore('auth', () => {
 			await sendEmailVerification(newUser)
 			snackBar.success('Account created. Check your inbox to verify your email.')
 		} catch (error) {
-			console.warn(error)
+			reportError(error, 'auth.register')
 			snackBar.error(getFirebaseAuthErrorMessage(error))
 			throw error
 		}
@@ -80,7 +81,7 @@ export const useAuthStore = defineStore('auth', () => {
 			await sendPasswordResetEmail(auth, trimmedEmail)
 			snackBar.success('Password reset email sent. Check your inbox.')
 		} catch (error) {
-			console.warn(error)
+			reportError(error, 'auth.reset')
 			snackBar.error(getFirebaseAuthErrorMessage(error))
 		}
 	}
@@ -97,7 +98,7 @@ export const useAuthStore = defineStore('auth', () => {
 			await signOut(auth)
 			location.reload()
 		} catch (error) {
-			console.warn(error)
+			reportError(error, 'auth.logout')
 			snackBar.error('Something went wrong')
 		}
 	}

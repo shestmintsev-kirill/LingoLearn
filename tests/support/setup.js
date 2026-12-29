@@ -11,7 +11,7 @@ configure({ asyncUtilTimeout: 5000 })
 vi.mock('firebase/firestore', () => import('./fakeFirestore'))
 vi.mock('firebase/auth', () => import('./fakeAuth'))
 vi.mock('vuefire', () => import('./fakeAuth'))
-vi.mock('@/plugins/firebase', () => ({ db: {}, firebaseApp: {} }))
+vi.mock('@/plugins/firebase', () => ({ db: {}, firebaseApp: {}, analytics: Promise.resolve(null) }))
 
 beforeEach(() => {
 	fakeDb.reset()

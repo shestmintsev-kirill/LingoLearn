@@ -162,6 +162,7 @@ import { useCardsStore } from '@/stores/cards'
 import Card from './Card/Card.vue'
 import CardBtns from './CardBtns/CardBtns.vue'
 import helpers from '@/helpers'
+import { reportError } from '@/services/errorReport'
 import snackBar from '@/services/snackBar'
 import { getForgottenProgress, getLearnedProgress, pickProgress } from '@/helpers/cardSchedule'
 import { buildLearnCards } from '@/helpers/learnQueue'
@@ -388,7 +389,7 @@ const saveCard = async (id, body) => {
 	try {
 		await cardsStore.updateCard(id, body)
 	} catch (error) {
-		console.warn(error)
+		reportError(error, 'study.save')
 		snackBar.error('Something went wrong')
 	}
 }

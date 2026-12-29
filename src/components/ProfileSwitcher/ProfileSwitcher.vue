@@ -69,6 +69,7 @@ import { useCardsStore } from '@/stores/cards'
 import { useProfilesStore } from '@/stores/profiles'
 import { iconAdd, iconEdit, iconExpandMore } from '@/common/icons'
 import ProfileDialog from '@/components/ProfileDialog/ProfileDialog.vue'
+import { reportError } from '@/services/errorReport'
 import snackBar from '@/services/snackBar'
 
 const $q = useQuasar()
@@ -79,7 +80,7 @@ const switchHandler = async (id) => {
 	try {
 		await profilesStore.switchProfile(id)
 	} catch (error) {
-		console.warn(error)
+		reportError(error, 'profile.switch')
 		snackBar.error('Something went wrong')
 	}
 }

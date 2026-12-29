@@ -174,6 +174,7 @@
 import { useDialogPluginComponent } from 'quasar'
 import { computed, ref } from 'vue'
 import { useClipboard } from '@vueuse/core'
+import { reportError } from '@/services/errorReport'
 import { useCardsStore } from '@/stores/cards'
 import { useProfilesStore } from '@/stores/profiles'
 import { BULK_IMPORT_JSON_EXAMPLE, parseBulkWordsJson } from '@/helpers/bulkImport'
@@ -229,7 +230,7 @@ const onFileChosen = async ({ target }) => {
 		parseJson(text)
 		if (!text.trim()) parseError.value = 'The file is empty'
 	} catch (error) {
-		console.warn(error)
+		reportError(error, 'import.file')
 		$snackBar.error('Could not read the file')
 	} finally {
 		target.value = '' // lets the same file be chosen again

@@ -1,4 +1,5 @@
 import { onSnapshot } from 'firebase/firestore'
+import { reportError } from '@/services/errorReport'
 
 const RETRY_MIN_MS = 3000
 const RETRY_MAX_MS = 60 * 1000
@@ -21,7 +22,7 @@ export const subscribe = (ref, onNext, onError) => {
 				onNext(snapshot)
 			},
 			(error) => {
-				console.warn(error)
+				reportError(error, 'firestore.listen')
 				timer = setTimeout(start, delay)
 				delay = Math.min(delay * 2, RETRY_MAX_MS)
 				onError?.(error)

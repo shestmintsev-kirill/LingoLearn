@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useProfilesStore } from './profiles'
 import { useSpeechSynthesis } from '@vueuse/core'
 import { useAppStore } from './app'
+import { reportError } from '@/services/errorReport'
 import $snackBar from '@/services/snackBar'
 
 export const useSpeakStore = defineStore('speak', () => {
@@ -124,7 +125,7 @@ export const useSpeakStore = defineStore('speak', () => {
 			}
 		} catch (error) {
 			$snackBar.error('Settings were not saved')
-			console.warn(error)
+			reportError(error, 'settings.save')
 		}
 	}
 

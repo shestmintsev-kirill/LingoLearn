@@ -66,6 +66,7 @@ import { useCardsStore } from '@/stores/cards'
 import { useProfilesStore } from '@/stores/profiles'
 import { useSpeakStore } from '@/stores/speak'
 import { languages } from '@/common/languages'
+import { reportError } from '@/services/errorReport'
 import snackBar from '@/services/snackBar'
 
 defineEmits([...useDialogPluginComponent.emits])
@@ -102,7 +103,7 @@ const onSubmit = async () => {
 	try {
 		await saveProfile()
 	} catch (error) {
-		console.warn(error)
+		reportError(error, 'profile.save')
 		snackBar.error('Something went wrong')
 	}
 }
@@ -123,7 +124,7 @@ const confirmDelete = () => {
 			snackBar.success('Profile deleted')
 			onDialogOK()
 		} catch (error) {
-			console.warn(error)
+			reportError(error, 'profile.delete')
 			snackBar.error('Something went wrong')
 		} finally {
 			isDeleting.value = false

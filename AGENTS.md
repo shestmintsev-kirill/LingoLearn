@@ -26,7 +26,7 @@ Before you call a change done, run the tests, lint and build. Look at visual cha
 - `src/styles/theme.scss` — colors of both themes as CSS variables.
 - `tests/unit` — helpers and services, `tests/app` — the whole app, `tests/rules` — access to Firestore, `tests/support` — replacements for Firebase and the browser.
 
-Data in Firestore: cards in `users/{uid}/cards/{id}`, profiles and settings in `settings/{uid}`. Collections named after an email are left from old versions and are copied once at the first login.
+Data in Firestore: cards in `users/{uid}/cards/{id}`, profiles and settings in `settings/{uid}`.
 
 ## Rules that are easy to break
 
@@ -35,6 +35,7 @@ Data in Firestore: cards in `users/{uid}/cards/{id}`, profiles and settings in `
 - **The app works offline.** The promise of a Firestore write waits for the server, offline it never resolves. Wrap writes in `applyWrite` and reads in `loadDoc`. An empty cache is not an empty account.
 - **Listen to Firestore with `subscribe`**, not `onSnapshot`: after an error Firestore drops a listener for good.
 - **The account may be open on several devices.** Cards and profiles come live, but which profile is open is up to each device.
+- **Report handled errors with `reportError(error, 'place')`**, it goes to Google Analytics. Never send the text of an error: it may quote a card.
 - **A batch holds 500 writes** at most, split longer lists by `BATCH_LIMIT`.
 - **Installed apps must be able to update.** Do not rename `service-worker.js`, `manifest.json` or the `cacheId`. A new version starts only after the user presses "Update".
 - **`sass-embedded` stays on 1.x** until Vite supports 2.x.

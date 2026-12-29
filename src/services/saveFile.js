@@ -1,3 +1,5 @@
+import { reportError } from '@/services/errorReport'
+
 const download = (file) => {
 	const url = URL.createObjectURL(file)
 	const link = document.createElement('a')
@@ -18,7 +20,7 @@ export const saveFile = async (file, { preferShare = false } = {}) => {
 			return 'shared'
 		} catch (error) {
 			if (error.name === 'AbortError') return 'cancelled'
-			console.warn(error)
+			reportError(error, 'file.share')
 		}
 	}
 	download(file)

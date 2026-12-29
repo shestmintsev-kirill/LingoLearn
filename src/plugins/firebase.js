@@ -17,8 +17,9 @@ export const db = initializeFirestore(firebaseApp, {
 	localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
 })
 
-if (import.meta.env.PROD) {
-	isSupported().then((supported) => {
-		if (supported) getAnalytics(firebaseApp)
-	})
-}
+/** null in development and where the browser does not allow it */
+export const analytics = import.meta.env.PROD
+	? isSupported()
+			.then((supported) => (supported ? getAnalytics(firebaseApp) : null))
+			.catch(() => null)
+	: Promise.resolve(null)

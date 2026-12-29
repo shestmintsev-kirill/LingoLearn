@@ -119,6 +119,7 @@
 <script setup>
 import { useDialogPluginComponent } from 'quasar'
 import { computed, ref, watch } from 'vue'
+import { reportError } from '@/services/errorReport'
 import { useCardsStore } from '@/stores/cards'
 import { useClipboard, useSpeechRecognition } from '@vueuse/core'
 import { useAppStore } from '@/stores/app'
@@ -216,7 +217,7 @@ const onSubmit = async () => {
 		props.updateCallBack({ ...card, id: props.card?.id })
 		onDialogOK()
 	} catch (error) {
-		console.warn(error)
+		reportError(error, 'card.save')
 		$snackBar.error('Something went wrong')
 	} finally {
 		isSaving.value = false

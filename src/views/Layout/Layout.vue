@@ -83,6 +83,7 @@ import { useTabsStore } from '@/stores/tabs'
 import { useCardsStore } from '@/stores/cards'
 import { useAuthStore } from '@/stores/auth'
 import { useProfilesStore } from '@/stores/profiles'
+import { reportError } from '@/services/errorReport'
 import snackBar from '@/services/snackBar'
 import { iconCards, iconLearn, iconSettings } from '@/common/icons'
 import Home from '@/views/Home/Home.vue'
@@ -123,7 +124,7 @@ const load = async () => {
 		await authStore.createUserCollection()
 		await profilesStore.loadProfiles()
 	} catch (error) {
-		console.warn(error)
+		reportError(error, 'app.load')
 		loadError.value = true
 		return
 	}
