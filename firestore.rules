@@ -9,23 +9,12 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
-    // Anyone can register with someone else's email, so it must be confirmed
-    function ownsLegacyEmail(email) {
-      return isSignedIn() && request.auth.token.email == email && request.auth.token.email_verified == true;
-    }
-
     match /users/{userId}/cards/{cardId} {
       allow read, write: if isOwner(userId);
     }
 
-    match /settings/{docId} {
-      allow read, write: if isOwner(docId) || ownsLegacyEmail(docId);
-    }
-
-    match /{email}/{cardId} {
-      allow read, write: if ownsLegacyEmail(email)
-        && email != 'users'
-        && email != 'settings';
+    match /settings/{userId} {
+      allow read, write: if isOwner(userId);
     }
   }
 }

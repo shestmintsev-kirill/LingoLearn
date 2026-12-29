@@ -14,39 +14,20 @@ describe('first login', () => {
 		expect(readSettings()).toMatchObject({ legacyMigrated: true, activeProfileId: 'default', profiles: { default: { name: 'English', lang: 'en' } } })
 	})
 
-	it('takes over cards and settings saved under the email, but only once', async () => {
-		fakeDb.seed({
-			[`${email}/old1`]: { word: 'ciao', translate: 'привет', level: 7 },
-			[`${email}/old2`]: { word: 'casa', translate: 'дом', level: 1 },
-			[`settings/${email}`]: { lang: 'it', rate: 1.5 }
-		})
+	it('does not bring the welcome card back once it is deleted', async () => {
 		await openApp()
 		await button('Start')
-		expect(listCards()).toEqual([
-			{ id: 'old1', word: 'ciao', translate: 'привет', level: 7 },
-			{ id: 'old2', word: 'casa', translate: 'дом', level: 1 }
-		])
-		expect(readSettings().profiles.default).toMatchObject({ name: 'Italian', lang: 'it', rate: 1.5 })
-
-		fakeDb.remove(`${cardsPath}/old1`)
+		fakeDb.remove(`${cardsPath}/${listCards()[0].id}`)
 		await openApp()
-		await button('Start')
-		expect(listCards().map(({ id }) => id)).toEqual(['old2'])
+		await screen.findByText('No cards yet')
+		expect(listCards()).toEqual([])
 	})
 
-	it('on another device does not take them over again', async () => {
-		fakeDb.seed({ [`${email}/old1`]: { word: 'ciao', translate: 'привет', level: 7 } })
+	it('on another device does not add a welcome card to the existing ones', async () => {
 		fakeDb.seed({ [settingsPath]: { legacyMigrated: true }, [`${cardsPath}/dog`]: { word: 'dog', translate: 'собака', level: 1 } }, { isCached: false })
 		await openApp()
 		await button('Start')
 		expect(listCards().map(({ word }) => word)).toEqual(['dog'])
-	})
-
-	it('does not touch cards of an email that is not confirmed', async () => {
-		fakeDb.seed({ [`${email}/secret`]: { word: 'secret', translate: 'тайна', level: 7 } })
-		await openApp({ user: { ...testUser, emailVerified: false } })
-		await button('Start')
-		expect(listCards().map(({ word }) => word)).toEqual(['Hello'])
 	})
 
 	it('without a connection does not take the account for an empty one', async () => {

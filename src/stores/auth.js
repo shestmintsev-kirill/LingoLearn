@@ -1,11 +1,6 @@
 import { db } from '@/plugins/firebase'
 import snackBar from '@/services/snackBar'
-import {
-	legacyCardsCollection,
-	legacySettingsDoc,
-	userCardsCollection,
-	userSettingsDoc
-} from '@/helpers/firestoreUser'
+import { userCardsCollection, userSettingsDoc } from '@/helpers/firestoreUser'
 import {
 	createUserWithEmailAndPassword,
 	GoogleAuthProvider,
@@ -19,20 +14,16 @@ import { getFirebaseAuthErrorMessage } from '@/helpers/authErrors'
 import {
 	addDoc,
 	clearIndexedDbPersistence,
-	doc,
 	getDocFromCache,
 	getDocFromServer,
 	getDocsFromServer,
 	setDoc,
 	terminate,
-	waitForPendingWrites,
-	writeBatch
+	waitForPendingWrites
 } from 'firebase/firestore'
 import { withTimeout } from '@/helpers/offline'
 import { defineStore } from 'pinia'
 import { useCurrentUser, useFirebaseAuth } from 'vuefire'
-
-const BATCH_LIMIT = 500
 
 // An emoji instead of a translation: the user's native language is unknown
 const welcomeCard = {
@@ -41,37 +32,6 @@ const welcomeCard = {
 	level: 1,
 	translate: '👋',
 	word: 'Hello'
-}
-
-const migrateLegacyCards = async (uid, email) => {
-	const target = userCardsCollection(uid)
-	const [targetSnap, legacySnap] = await Promise.all([
-		getDocsFromServer(target),
-		getDocsFromServer(legacyCardsCollection(email))
-	])
-	if (legacySnap.empty) return
-
-	const targetIds = new Set(targetSnap.docs.map((snap) => snap.id))
-	const docsToCopy = legacySnap.docs.filter((snap) => !targetIds.has(snap.id))
-	if (!docsToCopy.length) return
-
-	for (let i = 0; i < docsToCopy.length; i += BATCH_LIMIT) {
-		const batch = writeBatch(db)
-		docsToCopy.slice(i, i + BATCH_LIMIT).forEach((cardSnap) => {
-			batch.set(doc(target, cardSnap.id), cardSnap.data())
-		})
-		await batch.commit()
-	}
-}
-
-const migrateLegacySettings = async (uid, email) => {
-	const target = userSettingsDoc(uid)
-	if ((await getDocFromServer(target)).exists()) return
-
-	const legacySnap = await getDocFromServer(legacySettingsDoc(email))
-	if (legacySnap.exists()) {
-		await setDoc(target, legacySnap.data())
-	}
 }
 
 export const useAuthStore = defineStore('auth', () => {
@@ -141,24 +101,18 @@ export const useAuthStore = defineStore('auth', () => {
 			snackBar.error('Something went wrong')
 		}
 	}
+	/** Gives a new account its first card, once: a user who has deleted all cards does not need it back */
 	const createUserCollection = async () => {
-		const { uid, email, emailVerified } = user.value
+		const { uid } = user.value
 		const settingsRef = userSettingsDoc(uid)
-		// Runs once per account: repeating the legacy copy would bring deleted cards back
-		const isMigrated = (snap) => Boolean(snap?.data()?.legacyMigrated)
-		if (isMigrated(await getDocFromCache(settingsRef).catch(() => null))) return
+		// The name is left from the time when cards were also moved here from an older place
+		const isSetUp = (snap) => Boolean(snap?.data()?.legacyMigrated)
+		if (isSetUp(await getDocFromCache(settingsRef).catch(() => null))) return
 		// Only server data from here: an empty cache must not look like an empty account
-		if (isMigrated(await getDocFromServer(settingsRef))) return
-
-		// Data saved under the email is open only to its confirmed owner, see firestore.rules
-		const hasLegacyCards = emailVerified && !(await getDocsFromServer(legacyCardsCollection(email))).empty
-		if (emailVerified) {
-			await migrateLegacyCards(uid, email)
-			await migrateLegacySettings(uid, email)
-		}
+		if (isSetUp(await getDocFromServer(settingsRef))) return
 
 		const cardsSnap = await getDocsFromServer(userCardsCollection(uid))
-		if (!cardsSnap.size && !hasLegacyCards) await addDoc(userCardsCollection(uid), welcomeCard)
+		if (!cardsSnap.size) await addDoc(userCardsCollection(uid), welcomeCard)
 
 		await setDoc(settingsRef, { legacyMigrated: true }, { merge: true })
 	}

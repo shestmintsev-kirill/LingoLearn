@@ -52,11 +52,6 @@ describe('the owner', () => {
 		await assertSucceeds(getDoc(ref))
 		await assertSucceeds(setDoc(ref, { activeProfileId: 'default' }, { merge: true }))
 	})
-
-	it('reads the data saved under the confirmed email', async () => {
-		await assertSucceeds(getDocs(collection(owner(), email)))
-		await assertSucceeds(getDoc(doc(owner(), `settings/${email}`)))
-	})
 })
 
 describe.each(Object.entries(strangers))('%s', (name, getDb) => {
@@ -69,15 +64,11 @@ describe.each(Object.entries(strangers))('%s', (name, getDb) => {
 		await assertFails(getDocs(collection(getDb(), 'settings')))
 		await expectAccess(assertFails, getDb(), 'settings', 'owner')
 	})
-
-	it('has no access to the data saved under the email', async () => {
-		await assertFails(getDocs(collection(getDb(), email)))
-		await expectAccess(assertFails, getDb(), email, 'dog')
-		await expectAccess(assertFails, getDb(), 'settings', email)
-	})
 })
 
-it('nobody can open the collections of the app as if they were an email', async () => {
-	await assertFails(getDocs(collection(signIn('stranger', { email: 'settings', email_verified: true }), 'settings')))
-	await assertFails(getDocs(collection(signIn('stranger', { email: 'users', email_verified: true }), 'users')))
+it('everything else is closed, even what old versions saved under the email of the user', async () => {
+	await assertFails(getDocs(collection(owner(), email)))
+	await expectAccess(assertFails, owner(), email, 'dog')
+	await expectAccess(assertFails, owner(), 'settings', email)
+	await assertFails(setDoc(doc(owner(), 'users/owner'), card))
 })
