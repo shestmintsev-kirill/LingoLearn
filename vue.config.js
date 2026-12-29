@@ -10,7 +10,7 @@ const icon = (name, size, purpose = 'any') => ({
 })
 
 module.exports = defineConfig({
-	transpileDependencies: ['quasar'],
+	transpileDependencies: ['quasar', 'ts-fsrs'],
 
 	chainWebpack: (config) => {
 		config.plugin('html').tap(([options]) => [{ ...options, title: APP_NAME, splashScreens }])

@@ -101,7 +101,7 @@ import { computed, ref } from 'vue'
 import { useCardsStore } from '@/stores/cards'
 import { useProfilesStore } from '@/stores/profiles'
 import { useSpeakStore } from '@/stores/speak'
-import { formatTimeLeft, getTimeUntilDue } from '@/helpers/cardIntervals'
+import { formatTimeLeft, getTimeUntilDue } from '@/helpers/cardSchedule'
 import { iconExpandMore, iconShuffle } from '@/common/icons'
 import SessionSizeSheet from '@/components/SessionSizeSheet/SessionSizeSheet.vue'
 

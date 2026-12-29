@@ -38,7 +38,6 @@ import {
 	getSessionProgress,
 	getStudySessionSizePreference,
 	hasUnfinishedSession,
-	pickSessionCardIds,
 	resolveSessionSizeSelection,
 	setStudySessionSizePreference
 } from '@/helpers/studySession'
@@ -86,14 +85,13 @@ const openLibrary = (cardState) => {
 }
 
 const startNewSession = () => {
-	const toLearn = cardsStore.getToLearnCards
-	if (!toLearn.length) return
+	if (!dueCount.value) return
 
 	const limit = selectedSessionSize.value === 'all' ? null : selectedSessionSize.value
 	helpers.userLSStorageCards('set', {
 		refreshCardsIds: [],
 		secondStepCardsIds: [],
-		sessionCardIds: pickSessionCardIds(toLearn, limit, helpers.shuffleArray)
+		sessionCardIds: cardsStore.pickSession(limit)
 	})
 	tabsStore.setTab('Cards')
 }

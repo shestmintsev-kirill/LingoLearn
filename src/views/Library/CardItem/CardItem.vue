@@ -78,7 +78,7 @@
 import { computed } from 'vue'
 import { useCardsStore } from '@/stores/cards'
 import SpeakButton from '@/components/SpeakButton/SpeakButton.vue'
-import { formatTimeLeft, getLevelState, getTimeUntilDue } from '@/helpers/cardIntervals'
+import { formatTimeLeft, getLevelState, getTimeUntilDue } from '@/helpers/cardSchedule'
 import { iconDelete, iconEdit, iconMore, iconReset } from '@/common/icons'
 
 const props = defineProps({

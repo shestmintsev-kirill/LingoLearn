@@ -10,33 +10,20 @@ import {
 	setStudySessionSizePreference
 } from '@/helpers/studySession'
 
-const identityShuffle = (array) => array
-
 describe('pickSessionCardIds', () => {
-	const cards = Array.from({ length: 120 }, (_, i) => ({ id: `id-${i}` }))
+	const cards = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
 
-	it('picks exactly N when pool is larger than limit', () => {
-		const ids = pickSessionCardIds(cards, 20, identityShuffle)
-		expect(ids).toHaveLength(20)
-		expect(ids.every((id) => id.startsWith('id-'))).toBe(true)
-	})
-
-	it('picks all when due count is below limit', () => {
-		const small = cards.slice(0, 15)
-		const ids = pickSessionCardIds(small, 50, identityShuffle)
-		expect(ids).toHaveLength(15)
-	})
-
-	it('picks all ids when limit is null', () => {
-		const ids = pickSessionCardIds(cards.slice(0, 5), null, identityShuffle)
-		expect(ids).toEqual(['id-0', 'id-1', 'id-2', 'id-3', 'id-4'])
+	it('takes the first cards of the list, all of them without a limit', () => {
+		expect(pickSessionCardIds(cards, 2)).toEqual(['a', 'b'])
+		expect(pickSessionCardIds(cards, 50)).toEqual(['a', 'b', 'c'])
+		expect(pickSessionCardIds(cards, null)).toEqual(['a', 'b', 'c'])
 	})
 })
 
 describe('filterCardsBySession', () => {
-	it('keeps only session cards', () => {
+	it('keeps only session cards in the session order', () => {
 		const cards = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
-		expect(filterCardsBySession(cards, ['a', 'c'])).toEqual([{ id: 'a' }, { id: 'c' }])
+		expect(filterCardsBySession(cards, ['c', 'a', 'gone'])).toEqual([{ id: 'c' }, { id: 'a' }])
 	})
 
 	it('returns all cards when session list is empty', () => {

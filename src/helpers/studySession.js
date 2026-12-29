@@ -44,21 +44,14 @@ export const setStudySessionSizePreference = (uid, size) => {
 	localStorage.setItem(studySessionSizePreferenceKey(uid), value)
 }
 
-export const pickSessionCardIds = (toLearnCards, limit, shuffleArray) => {
-	const cards = [...toLearnCards]
-	if (!cards.length) return []
-	const shuffled = shuffleArray(cards)
-	if (limit === null || limit === undefined) {
-		return shuffled.map((card) => card.id)
-	}
-	const count = Math.min(limit, shuffled.length)
-	return shuffled.slice(0, count).map((card) => card.id)
-}
+/** The first cards of the ordered list, null means all */
+export const pickSessionCardIds = (orderedCards, limit) => orderedCards.slice(0, limit ?? undefined).map((card) => card.id)
 
+/** Cards of the session in the order they were picked */
 export const filterCardsBySession = (cards, sessionCardIds) => {
 	if (!sessionCardIds?.length) return cards
-	const allowed = new Set(sessionCardIds)
-	return cards.filter((card) => allowed.has(card.id))
+	const cardsById = new Map(cards.map((card) => [card.id, card]))
+	return sessionCardIds.map((id) => cardsById.get(id)).filter(Boolean)
 }
 
 export const getSessionProgress = (sessionCardIds, learnCards) => {

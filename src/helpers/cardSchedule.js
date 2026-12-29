@@ -1,0 +1,126 @@
+import { fsrs, Rating } from 'ts-fsrs'
+
+/**
+ * When to show a card again, by FSRS: https://github.com/open-spaced-repetition/ts-fsrs
+ * A card keeps its memory state in stability (days until the chance to recall it drops to 90%) and difficulty (1–10).
+ */
+const scheduler = fsrs({
+	request_retention: 0.9,
+	maximum_interval: 365,
+	enable_fuzz: false,
+	enable_short_term: false // only the first answer of a session counts, the rest is practice
+})
+
+/** The day starts at night, so a late session still belongs to the evening */
+const DAY_START_HOUR = 4
+
+export const FIRST_LEVEL = 1
+const MAX_KNOWN_LEVEL = 5
+
+/** Fixed intervals used before FSRS: cards answered back then keep them until the next answer */
+const OLD_INTERVALS = [0, 1, 2, 3, 5, 7, 10, 15, 20, 25, 30]
+const getOldInterval = (level) => OLD_INTERVALS[level - 1] ?? (level - 10) * 20
+/** How hard the old cards are is unknown, FSRS corrects it by the answers */
+const OLD_CARD_DIFFICULTY = 5
+
+const MINUTE = 60 * 1000
+const HOUR = 60 * MINUTE
+const DAY = 24 * HOUR
+
+const toDate = (value) => (value ? new Date(value) : new Date(NaN))
+
+/** null for a card that has never been learned */
+const getMemory = ({ level, stability, difficulty }) => {
+	if (stability) return { stability, difficulty }
+	return level > FIRST_LEVEL ? { stability: getOldInterval(+level), difficulty: OLD_CARD_DIFFICULTY } : null
+}
+
+const getDayStart = (date) => {
+	const day = new Date(date)
+	day.setHours(day.getHours() - DAY_START_HOUR)
+	day.setHours(DAY_START_HOUR, 0, 0, 0)
+	return day
+}
+
+/** Rounded, because a day lasts 23 or 25 hours when the clocks change */
+const getDaysPassed = (card, now) => Math.max(0, Math.round((getDayStart(now) - getDayStart(toDate(card.date))) / DAY) || 0)
+
+/** Days between the last review and the next one */
+export const getInterval = (card) => {
+	const memory = getMemory(card)
+	return memory ? scheduler.next_interval(memory.stability, 0) : 0
+}
+
+const rate = (card, rating, now) => {
+	const { stability, difficulty } = scheduler.next_state(getMemory(card), getDaysPassed(card, now), rating)
+	return { stability, difficulty, date: now.toISOString() }
+}
+
+/** Fields to save when a card is forgotten: it stays due until it is learned again */
+export const getForgottenProgress = (card, now = new Date()) => ({
+	...rate(card, Rating.Again, now),
+	level: Math.max(FIRST_LEVEL, card.level - 1),
+	isLapsed: true
+})
+
+/** Fields to save when a card is learned. After a mistake in the same session the memory state is already updated */
+export const getLearnedProgress = (card, { isForgotten = false, now = new Date() } = {}) => ({
+	...(isForgotten ? { date: now.toISOString() } : rate(card, Rating.Good, now)),
+	level: card.level + 1,
+	isLapsed: false
+})
+
+export const getNewProgress = (now = new Date()) => ({
+	level: FIRST_LEVEL,
+	date: now.toISOString(),
+	stability: null,
+	difficulty: null,
+	isLapsed: false
+})
+
+/** Everything an answer changes, to be able to undo it */
+export const pickProgress = ({ level, date = null, stability = null, difficulty = null, isLapsed = false }) => ({
+	level,
+	date,
+	stability,
+	difficulty,
+	isLapsed
+})
+
+/** Milliseconds until the card is due again, 0 if it is due already */
+export const getTimeUntilDue = (card, now = new Date()) => {
+	if (card.level <= FIRST_LEVEL || card.isLapsed) return 0
+	const due = getDayStart(toDate(card.date))
+	due.setDate(due.getDate() + getInterval(card))
+	return Math.max(0, due - now || 0) // a card without a date gives NaN
+}
+
+/** Most forgotten first; every fourth card is a new one, so a long queue does not block new words */
+export const orderForStudy = (cards, now = new Date()) => {
+	const getRecallChance = (card) => (card.isLapsed ? 0 : scheduler.forgetting_curve(getDaysPassed(card, now), getMemory(card).stability))
+	const newCards = cards.filter((card) => !getMemory(card))
+	const reviews = cards
+		.filter(getMemory)
+		.map((card) => ({ card, chance: getRecallChance(card) }))
+		.sort((a, b) => a.chance - b.chance)
+		.map(({ card }) => card)
+
+	const ordered = []
+	while (reviews.length || newCards.length) ordered.push(...reviews.splice(0, 3), ...newCards.splice(0, 1))
+	return ordered
+}
+
+export const formatTimeLeft = (ms) => {
+	if (ms >= DAY) return `${Math.floor(ms / DAY)} d`
+	if (ms >= HOUR) return `${Math.floor(ms / HOUR)} h`
+	return `${Math.max(1, Math.floor(ms / MINUTE))} min`
+}
+
+/** 'learn' | 'known' | 'learned' by the level alone */
+export const getLevelState = (level) => {
+	if (level <= FIRST_LEVEL) return 'learn'
+	return level <= MAX_KNOWN_LEVEL ? 'known' : 'learned'
+}
+
+/** The same three states for the counters and lists: a card that is due is always 'learn' */
+export const getCardState = (card, now) => (getTimeUntilDue(card, now) ? getLevelState(card.level) : 'learn')

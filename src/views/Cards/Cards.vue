@@ -163,8 +163,9 @@ import Card from './Card/Card.vue'
 import CardBtns from './CardBtns/CardBtns.vue'
 import helpers from '@/helpers'
 import snackBar from '@/services/snackBar'
+import { getForgottenProgress, getLearnedProgress, pickProgress } from '@/helpers/cardSchedule'
 import { buildLearnCards } from '@/helpers/learnQueue'
-import { getSessionProgress, getStudySessionSizePreference, pickSessionCardIds } from '@/helpers/studySession'
+import { getSessionProgress, getStudySessionSizePreference } from '@/helpers/studySession'
 import { iconCheck, iconClose, iconRetry, iconUndo } from '@/common/icons'
 
 const SWIPE_THRESHOLD_PX = 90
@@ -265,7 +266,7 @@ watch(learnCards, (nv) => {
 })
 
 const startSession = (limit) => {
-	sessionCardIds.value = pickSessionCardIds(cardsStore.getToLearnCards, limit, helpers.shuffleArray)
+	sessionCardIds.value = cardsStore.pickSession(limit)
 	helpers.userLSStorageCards('set', {
 		refreshCardsIds: [],
 		secondStepCardsIds: [],
@@ -345,11 +346,11 @@ const answer = async (direction) => {
 }
 
 const rememberAnswer = (direction) => {
-	const { id, level, date, relearn = false } = getCurrentCard.value
+	const card = getCurrentCard.value
 	lastAnswer.value = {
-		id,
+		id: card.id,
 		direction,
-		progress: { level, relearn, ...(date && { date }) },
+		progress: pickProgress(card),
 		refreshCardsIds: [...refreshCardsIds.value],
 		secondStepCardsIds: [...secondStepCardsIds.value]
 	}
@@ -363,7 +364,7 @@ const undoAnswer = async () => {
 	lastAnswer.value = null
 
 	const stored = cardsStore.getCards.find((card) => card.id === id)
-	const isChanged = stored && (stored.level !== progress.level || stored.date !== progress.date)
+	const isChanged = stored && (stored.level !== progress.level || (stored.date ?? null) !== progress.date)
 	if (isChanged) await saveUntilDue(id, progress, true)
 
 	refreshCardsIds.value = queues.refreshCardsIds
@@ -407,8 +408,7 @@ const completeCard = async () => {
 
 	if (!cardInSecondStep) {
 		secondStepCardsIds.value = secondStepCardsIds.value.filter((card) => card.id !== completed.id)
-		const progress = { level: completed.level + 1, date: new Date().toISOString(), relearn: Boolean(completed.isForgotten) }
-		await saveUntilDue(completed.id, progress, false)
+		await saveUntilDue(completed.id, getLearnedProgress(completed, { isForgotten: completed.isForgotten }), false)
 	}
 }
 const setCardToSecondStep = (card) => {
@@ -419,12 +419,13 @@ const setCardToSecondStep = (card) => {
 	return { cardInSecondStep: false }
 }
 const refreshCard = () => {
-	const refreshed = { ...getCurrentCard.value, isForgotten: true }
+	const current = getCurrentCard.value
+	const refreshed = { ...current, isForgotten: true }
 	currentCardId.value = null
 
 	if (!cardIsExistInRefreshCards(refreshed.id)) {
-		const level = refreshed.level > 1 ? refreshed.level - 1 : 1
-		saveCard(refreshed.id, { level })
+		// Only the first mistake of the session lowers the level
+		if (!current.isForgotten) saveCard(refreshed.id, getForgottenProgress(current))
 
 		secondStepCardsIds.value = secondStepCardsIds.value.filter((card) => card.id !== refreshed.id)
 		delete refreshed.firstWasTranslate

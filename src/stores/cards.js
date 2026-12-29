@@ -12,7 +12,8 @@ import BulkImportDialog from '@/components/BulkImportDialog/BulkImportDialog.vue
 import $snackBar from '@/services/snackBar'
 import helpers from '@/helpers'
 import { applyWrite } from '@/helpers/offline'
-import { getCardState } from '@/helpers/cardIntervals'
+import { getCardState, getNewProgress, orderForStudy } from '@/helpers/cardSchedule'
+import { pickSessionCardIds } from '@/helpers/studySession'
 import { filterCardsByProfile, getCardsOwnedByProfile, sessionStorageKey } from '@/helpers/profiles'
 
 const BATCH_LIMIT = 500
@@ -83,6 +84,11 @@ export const useCardsStore = defineStore('cards', () => {
 		return groups
 	})
 	const getToLearnCards = computed(() => cardsByState.value.learn)
+	/** Ids of the cards for a new session, null means all that are due */
+	const pickSession = (limit) => {
+		const shuffled = helpers.shuffleArray([...getToLearnCards.value]) // equally forgotten cards come in a random order
+		return pickSessionCardIds(orderForStudy(shuffled, now.value), limit)
+	}
 	const getKnownCards = computed(() => cardsByState.value.known)
 	const getLearnedCards = computed(() => cardsByState.value.learned)
 	// getters
@@ -184,10 +190,7 @@ export const useCardsStore = defineStore('cards', () => {
 			persistent: true
 		})
 			.onOk(async () => {
-				await updateCard(cardId, {
-					level: 1,
-					date: new Date().toISOString()
-				})
+				await updateCard(cardId, getNewProgress())
 			})
 			.onCancel(() => {})
 			.onDismiss(() => {})
@@ -217,6 +220,7 @@ export const useCardsStore = defineStore('cards', () => {
 		deleteCard,
 		refreshCard,
 		isLoaded,
+		pickSession,
 		now,
 		getCards,
 		getLearnedCards,
