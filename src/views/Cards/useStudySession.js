@@ -1,4 +1,4 @@
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { buildLearnCards } from '@/helpers/learnQueue'
 import { toQueuedCard } from '@/helpers/savedSession'
 import { shuffleArray } from '@/helpers/shuffle'
@@ -140,6 +140,9 @@ export const useStudySession = () => {
 		isChanging = false
 	}
 
+	// Before the first card is chosen: without a session all due cards are in the queue, in another order
+	setState(source.open())
+
 	// Deleted here or on another device
 	watch(
 		() => cardsStore.getCards,
@@ -162,24 +165,27 @@ export const useStudySession = () => {
 		{ immediate: true }
 	)
 
-	watch(queue, (cards) => {
-		if (finishedTotal.value !== null) return
-		if (cards.length) {
-			source.save({
-				sessionCardIds: sessionCardIds.value,
-				forgottenCards: forgottenCards.value,
-				secondStepCards: secondStepCards.value,
-				mistakeIds: mistakeIds.value
-			})
-			return
-		}
-		// All cards are deleted, or a snapshot is not ready yet: the session is not complete
-		if (!cardsStore.getCards.length) return
-		if (sessionCardIds.value.length) finishedTotal.value = sessionCardIds.value.length
-		source.clear()
-	})
+	watch(
+		queue,
+		(cards) => {
+			if (finishedTotal.value !== null) return
+			if (cards.length) {
+				source.save({
+					sessionCardIds: sessionCardIds.value,
+					forgottenCards: forgottenCards.value,
+					secondStepCards: secondStepCards.value,
+					mistakeIds: mistakeIds.value
+				})
+				return
+			}
+			// All cards are deleted, or a snapshot is not ready yet: the session is not complete
+			if (!cardsStore.getCards.length) return
+			if (sessionCardIds.value.length) finishedTotal.value = sessionCardIds.value.length
+			source.clear()
+		},
+		{ immediate: true }
+	)
 
-	onMounted(() => setState(source.open()))
 	onBeforeUnmount(source.close)
 
 	return {

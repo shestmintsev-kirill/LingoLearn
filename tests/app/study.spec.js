@@ -17,6 +17,13 @@ const answer = async (user, name) => {
 const due = { level: 4, date: daysAgo(30), stability: 10, difficulty: 5, isLapsed: false }
 
 describe('study session', () => {
+	it('starts with the most forgotten card, not with the first one in the account', async () => {
+		seedAccount({ cards: { dog: { ...due, date: daysAgo(12) }, cat: { ...due, date: daysAgo(200) }, sun: { ...due, date: daysAgo(60) } } })
+		const { user } = await openApp()
+		await start(user)
+		expect(shownCard()).toBe('cat')
+	})
+
 	it('learns a card after two correct answers', async () => {
 		seedAccount({ cards: { dog: due } })
 		const { user } = await openApp()
