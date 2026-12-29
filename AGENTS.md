@@ -1,0 +1,74 @@
+# LingoLearn
+
+A PWA with flashcards for learning words, used mostly as an installed app on phones. Vue 3 (`<script setup>`, plain JavaScript), Vite, Quasar, Pinia, Firebase Auth and Firestore. There is no backend of our own: the app talks to Firestore directly, and `firestore.rules` protect the data.
+
+## Commands
+
+Node 26 is required (`nvm use` reads `.nvmrc`).
+
+| Command | What it does |
+| --- | --- |
+| `npm run serve` | dev server, **works with the production Firestore** |
+| `npm run test:unit` | all tests, about 10 s |
+| `npx vitest run tests/app/study.spec.js` | one file; add `-t "part of the name"` for one test |
+| `npm run lint` | ESLint, must give no warnings |
+| `npm run build` | production build into `dist` |
+
+Before you call a change done, run the tests, lint and build. Look at visual changes in a browser too: phone width, light and dark theme.
+
+## Where things are
+
+- `src/helpers` — logic without UI: `cardSchedule.js` (when a card is due), `learnQueue.js` and `studySession.js` (a session), `profiles.js`, `bulkImport.js` and `cardExport.js`, `offline.js`.
+- `src/stores` — Pinia stores. Only they write to Firestore. `cards.js` keeps all cards of the account and filters them by the active profile.
+- `src/views` — screens. `Layout.vue` switches them by `?page=`, the router has a single route.
+- `src/components` — dialogs and shared parts. `src/common/icons.js` — every icon under its own name.
+- `src/styles/theme.scss` — colors of both themes as CSS variables.
+- `tests/unit` — helpers and services, `tests/app` — the whole app, `tests/support` — replacements for Firebase and the browser.
+
+Data in Firestore: cards in `users/{uid}/cards/{id}`, profiles and settings in `settings/{uid}`. Collections named after an email are left from old versions and are copied once at the first login.
+
+## Rules that are easy to break
+
+- **Cards are the user's work.** Do not lose or change them silently. Old cards may have no `profileId`, `stability`, `difficulty`, `isLapsed` or `example`, or have spaces around the word: the code must accept them.
+- **Learning rules** (levels, intervals, FSRS settings, what a mistake costs) change only with the owner's consent. It is FSRS-6 on purpose, see the comment in `cardSchedule.js`.
+- **The app works offline.** The promise of a Firestore write waits for the server, offline it never resolves. Wrap writes in `applyWrite` and reads in `loadDoc`. An empty cache is not an empty account.
+- **A batch holds 500 writes** at most, split longer lists by `BATCH_LIMIT`.
+- **Installed apps must be able to update.** Do not rename `service-worker.js`, `manifest.json` or the `cacheId`. A new version starts only after the user presses "Update".
+- **`sass-embedded` stays on 1.x** until Vite supports 2.x.
+- Environment variables start with `VUE_APP_`. Never commit `.env` or service account keys: the repository is public.
+
+## Code style
+
+- Tabs, single quotes, no semicolons, no trailing commas. ESLint checks most of it.
+- Comments in English, only for what the code cannot say: a reason or a trap.
+- UI texts in English, short and plain.
+- Use CSS variables instead of fixed colors, and `aria-label` on buttons without text.
+- Prefer the platform and the libraries already here to a new dependency.
+
+## Tests
+
+Important behavior gets a test together with the change, and a fixed bug gets a test that fails without the fix.
+
+- **Test what the user or the data would notice**, not how the code is written. No snapshots, no tests of Quasar or of constants, no tests just for coverage.
+- Rules and edge cases of a pure function go to `tests/unit`.
+- Scenarios go to `tests/app`. They open the real app with `openApp()`, press buttons by their visible names and check the screen and the saved documents:
+
+```js
+seedAccount({ cards: { dog: { level: 4 } } })
+const { user } = await openApp({ page: 'Library' })
+await click(user, 'Add card')
+// …
+expect(readCard('dog').level).toBe(4)
+```
+
+- Firebase is replaced by a database in memory for every test in `tests/support/setup.js`. If the app starts using another Firestore function, add it to `fakeFirestore.js` with the behavior of the real one, errors included.
+- Wait with `findBy…` or `waitFor`. A fixed pause is only for checking that nothing happens.
+- Make sure a new test can fail: break the code for a moment and run it.
+
+Not covered by tests: `firestore.rules`, real voices, installing and updating the PWA. Check them by hand when you touch them.
+
+## Git and releases
+
+- Commit to `master`, no feature branches needed. Messages follow Conventional Commits (`feat:`, `fix:`, `build:` …) and explain why.
+- Do not add AI attribution lines such as `Co-Authored-By`.
+- **A push to `master` deploys to production**: GitHub Actions run the tests, build the app and deploy Hosting and Firestore rules. Commit or push only when the owner asks.

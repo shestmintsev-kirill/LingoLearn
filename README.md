@@ -20,7 +20,7 @@ npm run serve
 npm run build
 ```
 
-### Run your unit tests
+### Runs the tests
 
 ```
 npm run test:unit
@@ -31,6 +31,10 @@ npm run test:unit
 ```
 npm run lint
 ```
+
+### Project rules and structure
+
+See [AGENTS.md](AGENTS.md).
 
 ### Customize configuration
 
