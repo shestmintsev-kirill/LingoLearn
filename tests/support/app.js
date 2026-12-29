@@ -25,6 +25,8 @@ export const makeProfile = (fields) => ({
 	pitch: 1,
 	rate: 1,
 	withShuffle: false,
+	typeAnswers: false,
+	autoPlay: true,
 	showExamples: true,
 	...fields
 })
@@ -44,6 +46,7 @@ export const seedAccount = ({ cards = {}, profiles = { default: makeProfile() },
 
 export const readCard = (id) => fakeDb.read(`${cardsPath}/${id}`)
 export const listCards = () => fakeDb.list(cardsPath)
+export const readStats = () => fakeDb.list(`users/${testUser.uid}/stats`)
 export const readSettings = () => fakeDb.read(settingsPath)
 
 export const setConnection = (isOnline) => {

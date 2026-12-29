@@ -58,17 +58,14 @@
 				<button
 					type="button"
 					class="hero__option"
-					role="switch"
-					:aria-checked="speakStore.withShuffle"
-					@click="speakStore.withShuffle = !speakStore.withShuffle"
+					@click="modeSheetRef.open()"
 				>
-					<span class="hero__option-name">Shuffle sides</span>
+					<span class="hero__option-name">How to study</span>
 					<span class="hero__option-value">
-						{{ speakStore.withShuffle ? 'On' : 'Off' }}
+						{{ getStudyModeLabel(speakStore.studyMode) }}
 						<q-icon
-							:name="iconShuffle"
+							:name="iconExpandMore"
 							size="20px"
-							:class="{ 'hero__option-off': !speakStore.withShuffle }"
 						/>
 					</span>
 				</button>
@@ -127,6 +124,7 @@
 			@update:model-value="(value) => emit('update:modelValue', value)"
 		/>
 		<TopicSheet ref="topicSheetRef" />
+		<StudyModeSheet ref="modeSheetRef" />
 	</section>
 </template>
 
@@ -137,8 +135,10 @@ import { useProfilesStore } from '@/stores/profiles'
 import { useSpeakStore } from '@/stores/speak'
 import { useTopicsStore } from '@/stores/topics'
 import { formatTimeLeft, getTimeUntilDue } from '@/helpers/cardSchedule'
-import { iconExpandMore, iconShuffle } from '@/common/icons'
+import { getStudyModeLabel } from '@/common/studyModes'
+import { iconExpandMore } from '@/common/icons'
 import SessionSizeSheet from '@/components/SessionSizeSheet/SessionSizeSheet.vue'
+import StudyModeSheet from '@/components/StudyModeSheet/StudyModeSheet.vue'
 import TopicSheet from '@/components/TopicSheet/TopicSheet.vue'
 import { ALL_TOPICS, filterCardsByTopic } from '@/helpers/topics'
 
@@ -156,6 +156,7 @@ const topicsStore = useTopicsStore()
 
 const sizeSheetRef = ref(null)
 const topicSheetRef = ref(null)
+const modeSheetRef = ref(null)
 
 const dueCount = computed(() => topicsStore.getDueCards(topicsStore.studyTopic).length)
 /** With nothing due in the topic: how many cards wait outside of it */
@@ -292,10 +293,6 @@ const emptyHint = computed(() => {
 		align-items: center;
 		justify-content: space-between;
 		font-weight: 600;
-	}
-
-	&__option-off {
-		opacity: 0.45;
 	}
 
 	&__start {

@@ -13,6 +13,10 @@ service cloud.firestore {
       allow read, write: if isOwner(userId);
     }
 
+    match /users/{userId}/stats/{year} {
+      allow read, write: if isOwner(userId);
+    }
+
     match /settings/{userId} {
       allow read, write: if isOwner(userId);
     }

@@ -2,7 +2,7 @@
 	<div
 		ref="surfaceRef"
 		class="study-flashcard"
-		@click="flip"
+		@click="tapHandler"
 	>
 		<div class="study-flashcard__meta">
 			<span>{{ currentStateOfCard === 'word' ? languageLabel : 'Translation' }}</span>
@@ -11,6 +11,7 @@
 		<div
 			ref="bodyRef"
 			class="study-flashcard__body"
+			:class="{ 'study-flashcard__body--typing': isTyping }"
 		>
 			<div class="study-flashcard__content">
 				<div
@@ -26,6 +27,24 @@
 						@click.stop="toVisible"
 					/>
 					<span :class="{ blur: isBlurCard }">{{ card[currentStateOfCard] }}</span>
+				</div>
+				<TypeAnswer
+					ref="typeAnswerRef"
+					:key="card.id"
+					v-if="isTyping"
+					v-model="typedText"
+					:lang="profilesStore.activeProfile?.lang"
+					@click.stop
+					@check="emits('check')"
+				/>
+				<div
+					v-if="verdict && isSecondShowing"
+					class="study-flashcard__verdict"
+					:class="`study-flashcard__verdict--${verdict}`"
+					role="status"
+				>
+					<strong>{{ verdictTitles[verdict] }}</strong>
+					<span v-if="verdict !== 'right'">You typed: {{ typedText }}</span>
 				</div>
 				<SpeakButton
 					v-if="!!card.word && currentStateOfCard === 'word'"
@@ -50,17 +69,28 @@
 <script setup>
 import { useSpeakStore } from '@/stores/speak'
 import { useProfilesStore } from '@/stores/profiles'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import SpeakButton from '@/components/SpeakButton/SpeakButton.vue'
+import TypeAnswer from '../TypeAnswer/TypeAnswer.vue'
 import { getLanguageLabel } from '@/common/languages'
 import { iconVisible } from '@/common/icons'
 
-const emits = defineEmits(['clickHandler'])
+const verdictTitles = {
+	right: 'Correct',
+	close: 'Almost',
+	synonym: 'Also fits, but this card has another word',
+	wrong: 'Not quite'
+}
+
+const emits = defineEmits(['clickHandler', 'check'])
 const props = defineProps({
 	card: { type: Object, default: () => ({}) },
 	isSecondShowing: { type: Boolean, default: false },
-	cardIsExistInSecondStep: { type: Function, default: () => false }
+	cardIsExistInSecondStep: { type: Function, default: () => false },
+	/** Of the typed word: 'right' | 'close' | 'synonym' | 'wrong', null if nothing was typed */
+	verdict: { type: [String, null], default: null }
 })
+const typedText = defineModel('typedText', { type: String, default: '' })
 
 const speakStore = useSpeakStore()
 const profilesStore = useProfilesStore()
@@ -68,14 +98,17 @@ const profilesStore = useProfilesStore()
 const visibleState = ref(true)
 const bodyRef = ref(null)
 const surfaceRef = ref(null)
+const typeAnswerRef = ref(null)
 
 const languageLabel = computed(() => getLanguageLabel(profilesStore.activeProfile?.lang))
 
 const isBlurCard = computed(() => {
-	if (!speakStore.withShuffle) return false
+	if (speakStore.studyMode !== 'mixed') return false
 	return currentStateOfCard.value === 'word' && props.card?.level > 4 && visibleState.value && !props.isSecondShowing
 })
+const isTyping = computed(() => speakStore.studyMode === 'typing' && !props.isSecondShowing)
 const currentStateOfCard = computed(() => {
+	if (speakStore.studyMode === 'typing') return props.isSecondShowing ? 'word' : 'translate'
 	if (!speakStore.withShuffle) return props.isSecondShowing ? 'translate' : 'word'
 	if (!props.isSecondShowing && !props.cardIsExistInSecondStep(props.card.id)) return props.card.isTranslateShow ? 'translate' : 'word'
 	if (!props.isSecondShowing && props.cardIsExistInSecondStep(props.card.id)) return props.card.firstWasTranslate ? 'word' : 'translate'
@@ -109,15 +142,18 @@ const playTurn = () => {
 	})
 }
 
-onMounted(() => {
-	nextTick(() => {
-		if (currentStateOfCard.value === 'word') speakStore.speak(props.card.word)
-	})
-})
+// A new card that starts with its word. The other side is read when it is opened, see Cards.vue
+watch(
+	() => !props.isSecondShowing && currentStateOfCard.value === 'word' && props.card.id,
+	(id) => id && speakStore.autoSpeak(props.card.word),
+	{ immediate: true, flush: 'post' }
+)
 
 const toVisible = () => {
 	visibleState.value = false
 }
+/** A tap must not give the answer away while the word is being typed */
+const tapHandler = () => (isTyping.value ? typeAnswerRef.value.focus() : flip())
 const flip = () => {
 	visibleState.value = true
 	emits('clickHandler', currentStateOfCard.value)
@@ -158,6 +194,11 @@ defineExpose({ flip })
 		touch-action: pan-y;
 	}
 
+	// At the top, so the keyboard of a phone does not cover the input
+	&__body--typing &__content {
+		margin-top: 0;
+	}
+
 	// Auto margins center short text and keep the start of long text reachable
 	&__content {
 		display: flex;
@@ -191,6 +232,27 @@ defineExpose({ flip })
 			font-weight: 600;
 			line-height: 1.4;
 			letter-spacing: 0;
+		}
+	}
+
+	&__verdict {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		max-width: 100%;
+		padding: 10px 18px;
+		border-radius: 14px;
+		background: var(--c-known-soft);
+		color: var(--c-known);
+
+		&--right {
+			background: var(--c-learned-soft);
+			color: var(--c-learned);
+		}
+
+		&--wrong {
+			background: var(--c-learn-soft);
+			color: var(--c-learn);
 		}
 	}
 

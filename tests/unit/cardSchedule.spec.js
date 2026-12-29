@@ -8,6 +8,7 @@ import {
 	getLevelState,
 	getNewProgress,
 	getTimeUntilDue,
+	isHardCard,
 	orderForStudy,
 	pickProgress
 } from '@/helpers/cardSchedule'
@@ -119,4 +120,32 @@ it('getCardState shows a due card as learn and the rest by the level', () => {
 	const card = { level: 6, date: at(1).toISOString() }
 	expect([getCardState(card, at(7)), getCardState(card, at(8))]).toEqual(['learned', 'learn'])
 	expect([1, 2, 5, 6, 12].map(getLevelState)).toEqual(['learn', 'known', 'known', 'learned', 'learned'])
+})
+
+describe('hard cards', () => {
+	const forget = (card, day) => ({ ...card, ...getForgottenProgress(card, at(day)) })
+	const learn = (card, day, options) => ({ ...card, ...getLearnedProgress(card, { now: at(day), ...options }) })
+
+	it('are the ones forgotten after they were known', () => {
+		const known = learn(newCard, 1)
+		expect(isHardCard(known)).toBe(false)
+		expect(isHardCard(forget(known, 5))).toBe(true)
+		expect(isHardCard(forget({ level: 6, date: at(1).toISOString() }, 9))).toBe(true) // learned before FSRS
+	})
+
+	it('a new word is not hard because it was not known yet', () => {
+		expect(isHardCard(newCard)).toBe(false)
+		expect(isHardCard(learn(forget(newCard, 1), 1, { isForgotten: true }))).toBe(false)
+	})
+
+	it('are not hard any more when remembered for weeks', () => {
+		let card = learn(forget(learn(newCard, 1), 5), 5, { isForgotten: true })
+		for (let i = 0; i < 12 && isHardCard(card); i++) {
+			const now = new Date(card.date)
+			now.setDate(now.getDate() + getInterval(card))
+			card = { ...card, ...getLearnedProgress(card, { now }) }
+		}
+		expect(isHardCard(card)).toBe(false)
+		expect(getInterval(card)).toBeGreaterThanOrEqual(21)
+	})
 })

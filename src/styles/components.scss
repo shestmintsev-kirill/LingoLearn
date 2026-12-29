@@ -95,6 +95,7 @@
 	border-radius: 16px;
 
 	> .q-btn-item {
+		flex: 1 1 auto; // longer labels need more room
 		min-height: 40px;
 		padding: 4px 6px;
 		border-radius: 12px !important;

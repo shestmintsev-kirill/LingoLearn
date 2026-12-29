@@ -1,7 +1,8 @@
-import { screen, waitFor } from '@testing-library/dom'
+import { screen, waitFor, within } from '@testing-library/dom'
 import { describe, expect, it } from 'vitest'
-import { button, cardsPath, click, confirmIn, daysAgo, listCards, makeProfile, openApp, readCard, seedAccount, setConnection } from '../support/app'
+import { button, cardsPath, click, confirmIn, daysAgo, listCards, makeProfile, openApp, openTab, readCard, readStats, seedAccount, setConnection } from '../support/app'
 import { fakeDb } from '../support/fakeFirestore'
+import { getDayKey } from '@/helpers/cardSchedule'
 
 const shownCard = () => document.querySelector('.study-flashcard__main').textContent
 const start = async (user) => {
@@ -187,4 +188,152 @@ describe('study session', () => {
 		await navigation
 		expect(router.currentRoute.value.query.page).not.toBe('Cards')
 	})
+})
+
+describe('end of a session', () => {
+	const mistakes = () => [...document.querySelectorAll('.mistakes__word')].map((element) => element.textContent)
+
+	it('shows the words that were forgotten, also after the app was closed', async () => {
+		seedAccount({ cards: { dog: due, cat: due } })
+		const { user } = await openApp()
+		await start(user)
+		const forgotten = shownCard()
+		await answer(user, 'Again')
+
+		const reopened = await openApp()
+		await click(reopened.user, /^Continue/)
+		for (let i = 0; i < 4; i++) await answer(reopened.user, 'Got it')
+		await screen.findByText('Session complete')
+		expect(mistakes()).toEqual([forgotten])
+	})
+
+	it('has no list without mistakes, an undone one does not count', async () => {
+		seedAccount({ cards: { dog: due } })
+		const { user } = await openApp()
+		await start(user)
+		await answer(user, 'Again')
+		await click(user, 'Undo last answer')
+		await click(user, 'Got it')
+		await answer(user, 'Got it')
+		await screen.findByText('Session complete')
+		expect(mistakes()).toEqual([])
+	})
+})
+
+describe('activity', () => {
+	const dayKey = (days) => getDayKey(new Date(daysAgo(days)))
+	const today = () => readStats().map(({ days }) => days[dayKey(0)]).find(Boolean)
+	/** As if another device did it */
+	const countDay = (days, counts) => {
+		const path = `users/u1/stats/${dayKey(days).slice(0, 4)}`
+		fakeDb.seed({ [path]: { days: { ...fakeDb.read(path)?.days, [dayKey(days)]: counts } } })
+	}
+
+	it('counts learned cards and mistakes, and takes an undone answer back', async () => {
+		seedAccount({ cards: { dog: due } })
+		const { user } = await openApp()
+		await start(user)
+		await answer(user, 'Again')
+		await answer(user, 'Got it')
+		expect(readStats()).toEqual([])
+		await answer(user, 'Got it')
+		await screen.findByText('1-day streak')
+		expect(today()).toEqual({ default: { done: 1, mistakes: 1 } })
+
+		await click(user, 'Undo last answer')
+		await waitFor(() => expect(today()).toEqual({ default: { done: 0, mistakes: 0 } }))
+		await click(user, 'Got it')
+		await screen.findByText('Session complete')
+		expect(today()).toEqual({ default: { done: 1, mistakes: 1 } })
+	})
+
+	it('adds to what another device has counted and continues the streak', async () => {
+		seedAccount({ cards: { dog: due } })
+		countDay(1, { italian: { done: 4 } })
+		countDay(2, { default: { done: 2 } })
+		const { user } = await openApp()
+		await button('Activity, streak: 2 days')
+		await start(user)
+		await answer(user, 'Got it')
+		countDay(0, { default: { done: 5 } })
+		await answer(user, 'Got it')
+		await screen.findByText('3-day streak')
+		expect(today()).toEqual({ default: { done: 6 } })
+
+		await click(user, 'Done')
+		await click(user, 'Activity, streak: 3 days')
+		const sheet = within(await screen.findByRole('dialog'))
+		expect(sheet.getByText('7 days').nextElementSibling.textContent).toBe('12')
+	})
+
+	it('is saved without a connection and does not hold up the session', async () => {
+		seedAccount({ cards: { dog: due } })
+		const { user } = await openApp()
+		await start(user)
+		setConnection(false)
+		await answer(user, 'Got it')
+		await answer(user, 'Got it')
+		await screen.findByText('Session complete')
+		expect(today()).toEqual({ default: { done: 1 } })
+	})
+})
+
+describe('typing', () => {
+	const typing = { default: makeProfile({ typeAnswers: true }) }
+	const type = async (user, text) => {
+		await user.type(await screen.findByRole('textbox', { name: 'Type the word' }), text)
+	}
+
+	it('is chosen on the start screen, asks for the word and only suggests the answer', async () => {
+		seedAccount({ cards: { dog: due } })
+		const { user } = await openApp()
+		await click(user, /^How to study/)
+		await user.click(await screen.findByText('Typing'))
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+		await start(user)
+		expect(shownCard()).toBe('dog translation')
+
+		await type(user, 'cat dog{Enter}') // a space is a space here, not "show the answer"
+		await screen.findByText('Not quite')
+		await screen.findByText('You typed: cat dog')
+		expect(shownCard()).toBe('dog')
+		expect(readCard('dog').level).toBe(4) // nothing is saved until a button is pressed
+
+		await click(user, 'Got it')
+		await type(user, 'Dog')
+		await click(user, 'Check')
+		await screen.findByText('Correct')
+		await click(user, 'Got it')
+		await screen.findByText('Session complete')
+		expect(readCard('dog').level).toBe(5)
+	})
+
+	it('a tap on the card does not give the word away, the button does', async () => {
+		seedAccount({ cards: { dog: due }, profiles: typing })
+		const { user } = await openApp()
+		await start(user)
+		await user.click(document.querySelector('.study-flashcard__main'))
+		expect(shownCard()).toBe('dog translation')
+		await click(user, 'Show answer')
+		await button('Got it')
+		expect(shownCard()).toBe('dog')
+		expect(screen.queryByRole('status')).toBeNull()
+	})
+
+	it('knows that another card has the same translation', async () => {
+		seedAccount({ cards: { big: { ...due, translate: 'большой' }, large: { ...due, date: daysAgo(0), translate: 'большой' } }, profiles: typing })
+		const { user } = await openApp()
+		await start(user)
+		await type(user, 'large{Enter}')
+		await screen.findByText(/Also fits/)
+	})
+})
+
+it('hard cards are in the list of cards, the hardest first', async () => {
+	seedAccount({ cards: { dog: due, cat: { ...due, difficulty: 8 }, bird: { ...due, difficulty: 9.5 }, fish: { ...due, difficulty: 9, stability: 60 } } })
+	const { user } = await openApp()
+	await openTab(user, 'Cards')
+	await click(user, 'Hard')
+	await screen.findByText('2 cards')
+	expect([...document.querySelectorAll('.card-item__word')].map((element) => element.textContent)).toEqual(['bird', 'cat'])
 })

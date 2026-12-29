@@ -2,6 +2,7 @@
 	<div class="app-page home">
 		<header class="home__header">
 			<ProfileSwitcher />
+			<StreakButton class="home__streak" />
 			<q-btn
 				flat
 				class="icon-btn icon-btn--tinted"
@@ -15,7 +16,7 @@
 			:session="unfinishedSession"
 			@update:model-value="saveSessionSize"
 			@start="startNewSession"
-			@continue="tabsStore.setTab('Cards')"
+			@continue="openSession"
 		/>
 		<CardsOverview @select="openLibrary" />
 	</div>
@@ -27,10 +28,13 @@ import { useCardsStore } from '@/stores/cards'
 import { useTabsStore } from '@/stores/tabs'
 import { useAuthStore } from '@/stores/auth'
 import { useProfilesStore } from '@/stores/profiles'
+import { useSpeakStore } from '@/stores/speak'
+import { holdKeyboard } from '@/helpers/keyboard'
 import { useLibraryStore } from '@/stores/library'
 import { useTopicsStore } from '@/stores/topics'
 import CardsOverview from '@/components/CardsOverview/CardsOverview.vue'
 import ProfileSwitcher from '@/components/ProfileSwitcher/ProfileSwitcher.vue'
+import StreakButton from '@/components/StreakButton/StreakButton.vue'
 import StudyHero from '@/components/StudyHero/StudyHero.vue'
 import { iconAdd } from '@/common/icons'
 import helpers from '@/helpers'
@@ -49,6 +53,7 @@ const authStore = useAuthStore()
 const profilesStore = useProfilesStore()
 const libraryStore = useLibraryStore()
 const topicsStore = useTopicsStore()
+const speakStore = useSpeakStore()
 
 const selectedSessionSize = ref(20)
 
@@ -87,6 +92,11 @@ const openLibrary = (cardState) => {
 	tabsStore.setTab('Library')
 }
 
+const openSession = () => {
+	if (speakStore.studyMode === 'typing') holdKeyboard()
+	tabsStore.setTab('Cards')
+}
+
 const startNewSession = () => {
 	if (!dueCount.value) return
 
@@ -97,7 +107,7 @@ const startNewSession = () => {
 		sessionCardIds: cardsStore.pickSession(limit, dueCards.value),
 		topic: topicsStore.studyTopic
 	})
-	tabsStore.setTab('Cards')
+	openSession()
 }
 </script>
 
@@ -111,7 +121,11 @@ const startNewSession = () => {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 12px;
+		gap: 8px;
+	}
+
+	&__streak {
+		margin-left: auto;
 	}
 }
 </style>

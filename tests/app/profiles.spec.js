@@ -101,10 +101,10 @@ describe('changes from another device', () => {
 		seedAccount({ cards, profiles })
 		const { user } = await openApp()
 		await openTab(user, 'Settings')
-		await screen.findByRole('switch', { name: /Shuffle sides/ })
+		await button(/^How to study\s*Word first/)
 
 		changeSettings({ profiles: { ...profiles, default: makeProfile({ withShuffle: true }) } })
-		await waitFor(() => expect(screen.getByRole('switch', { name: /Shuffle sides/ }).getAttribute('aria-checked')).toBe('true'))
+		await button(/^How to study\s*Both sides/)
 		await new Promise((resolve) => setTimeout(resolve, 900)) // applied settings are not saved at first
 		await user.click(screen.getByRole('switch', { name: /examples/i }))
 
@@ -132,7 +132,9 @@ describe('settings', () => {
 		const { user } = await openApp()
 		await button('Start')
 		await new Promise((resolve) => setTimeout(resolve, 900)) // restored settings are not saved at first
-		await user.click(screen.getByRole('switch', { name: /Shuffle sides/ }))
+		await click(user, /^How to study/)
+		await user.click(await (await dialog()).findByText('Both sides'))
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 		// Switched before the delayed save
 		await openMenu(user)
 		await user.click(screen.getByText('Italian'))

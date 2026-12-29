@@ -25,6 +25,7 @@ export default {
 				refreshCardsIds: stored.refreshCardsIds ?? [],
 				secondStepCardsIds: stored.secondStepCardsIds ?? [],
 				sessionCardIds: stored.sessionCardIds ?? [],
+				mistakeIds: stored.mistakeIds ?? [],
 				topic: stored.topic ?? ''
 			}
 		}
@@ -33,6 +34,7 @@ export default {
 				refreshCardsIds: payload.refreshCardsIds ?? [],
 				secondStepCardsIds: payload.secondStepCardsIds ?? [],
 				sessionCardIds: payload.sessionCardIds ?? [],
+				mistakeIds: payload.mistakeIds ?? [],
 				topic: payload.topic ?? ''
 			})
 		}

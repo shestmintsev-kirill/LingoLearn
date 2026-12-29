@@ -37,6 +37,7 @@
 		<section
 			v-if="finishedSession"
 			class="study__result"
+			:class="{ 'study__result--list': mistakes.length }"
 		>
 			<div class="study__result-mark"><q-icon :name="iconCheck" /></div>
 			<h1 class="app-title">Session complete</h1>
@@ -44,6 +45,20 @@
 				{{ finishedSession.total }} {{ finishedSession.total === 1 ? 'card' : 'cards' }} done.
 				{{ dueCount ? `${dueCount} still to learn` : 'Nothing left to learn' }}{{ sessionTopic ? ` in “${sessionTopic}”` : '' }}{{ dueCount ? '.' : ' for now.' }}
 			</p>
+			<p
+				v-if="statsStore.streak.isTodayDone"
+				class="study__streak"
+			>
+				<q-icon
+					:name="iconStreak"
+					size="22px"
+				/>
+				{{ statsStore.streak.length }}-day streak
+			</p>
+			<SessionMistakes
+				v-if="mistakes.length"
+				:cards="mistakes"
+			/>
 			<div class="study__result-actions">
 				<q-btn
 					v-if="dueCount"
@@ -99,10 +114,13 @@
 				>
 					<Card
 						ref="cardRef"
+						v-model:typedText="typedText"
+						:verdict="verdict"
 						:card="getCurrentCard"
 						:cardIsExistInSecondStep="cardIsExistInSecondStep"
 						:isSecondShowing="isSecondShowing"
 						@clickHandler="cardClickHandler"
+						@check="checkTyped"
 					/>
 					<div
 						class="study__verdict study__verdict--done"
@@ -132,13 +150,14 @@
 					unelevated
 					color="primary"
 					class="study__answer btn-large"
-					label="Show answer"
-					@click="cardRef.flip()"
+					:label="typedText.trim() ? 'Check' : 'Show answer'"
+					@click="typedText.trim() ? checkTyped() : cardRef.flip()"
 				/>
 				<template v-else>
 					<q-btn
 						unelevated
 						class="study__answer study__answer--again btn-large"
+						:class="{ 'study__answer--unlikely': verdict === 'right' }"
 						:icon="iconRetry"
 						label="Again"
 						:disable="isAnswering"
@@ -147,6 +166,7 @@
 					<q-btn
 						unelevated
 						class="study__answer study__answer--done btn-large"
+						:class="{ 'study__answer--unlikely': verdict === 'wrong' }"
 						:icon="iconCheck"
 						label="Got it"
 						:disable="isAnswering"
@@ -165,17 +185,21 @@ import { useAuthStore } from '@/stores/auth'
 import { useSpeakStore } from '@/stores/speak'
 import { useTabsStore } from '@/stores/tabs'
 import { useCardsStore } from '@/stores/cards'
+import { useStatsStore } from '@/stores/stats'
 import { useTopicsStore } from '@/stores/topics'
 import Card from './Card/Card.vue'
 import CardBtns from './CardBtns/CardBtns.vue'
+import SessionMistakes from './SessionMistakes/SessionMistakes.vue'
 import helpers from '@/helpers'
 import { reportError } from '@/services/errorReport'
 import snackBar from '@/services/snackBar'
 import { getForgottenProgress, getLearnedProgress, pickProgress } from '@/helpers/cardSchedule'
 import { buildLearnCards } from '@/helpers/learnQueue'
+import { holdKeyboard } from '@/helpers/keyboard'
 import { ALL_TOPICS } from '@/helpers/topics'
+import { checkAnswer, isSynonym } from '@/helpers/typedAnswer'
 import { getSessionProgress, getStudySessionSizePreference } from '@/helpers/studySession'
-import { iconCheck, iconClose, iconRetry, iconUndo } from '@/common/icons'
+import { iconCheck, iconClose, iconRetry, iconStreak, iconUndo } from '@/common/icons'
 
 const SWIPE_THRESHOLD_PX = 90
 const FLY_OUT_MS = 220
@@ -185,17 +209,23 @@ const speakStore = useSpeakStore()
 const tabsStore = useTabsStore()
 const cardsStore = useCardsStore()
 const topicsStore = useTopicsStore()
+const statsStore = useStatsStore()
 
 const isSecondShowing = ref(false)
 const refreshCardsIds = ref([])
 const secondStepCardsIds = ref([])
 const sessionCardIds = ref([])
+/** Forgotten at least once in this session, shown at its end */
+const mistakeIds = ref([])
 const sessionTopic = ref(ALL_TOPICS)
 const translateShowByCardId = ref({})
 const currentIsTranslateShow = ref(false)
 const cardRef = ref(null)
 /** Shown instead of the cards once the session is over: { total } */
 const finishedSession = ref(null)
+const typedText = ref('')
+/** What the app thinks of the typed word. Only a hint: the answer is still given by the user */
+const verdict = ref(null)
 const dragX = ref(0)
 const isDragging = ref(false)
 const isAnswering = ref(false)
@@ -227,6 +257,11 @@ const sessionProgressValue = computed(() => {
 	if (!total) return 0
 	// A card is done after two correct answers, so the first one counts as a half
 	return (done + (secondStepCardsIds.value.length / 2)) / total
+})
+
+const mistakes = computed(() => {
+	const cardsById = new Map(cardsStore.getCards.map((card) => [card.id, card]))
+	return mistakeIds.value.map((id) => cardsById.get(id)).filter(Boolean)
 })
 
 const syncCurrentCardPresentation = (card) => {
@@ -273,9 +308,16 @@ watch(learnCards, (nv) => {
 			refreshCardsIds: refreshCardsIds.value,
 			secondStepCardsIds: secondStepCardsIds.value,
 			sessionCardIds: sessionCardIds.value,
+			mistakeIds: mistakeIds.value,
 			topic: sessionTopic.value
 		})
 	}
+})
+
+watch([isSecondShowing, currentCardId], ([isOpen]) => {
+	if (isOpen) return
+	typedText.value = ''
+	verdict.value = null
 })
 
 const startSession = (limit) => {
@@ -293,9 +335,11 @@ const getSavedSessionSize = () => getStudySessionSizePreference(authStore.user?.
 const startNextSession = () => {
 	refreshCardsIds.value = []
 	secondStepCardsIds.value = []
+	mistakeIds.value = []
 	isSecondShowing.value = false
 	finishedSession.value = null
 	lastAnswer.value = null
+	if (speakStore.studyMode === 'typing') holdKeyboard()
 	startSession(getSavedSessionSize())
 }
 
@@ -305,6 +349,7 @@ onMounted(() => {
 		refreshCardsIds.value = stored.refreshCardsIds
 		secondStepCardsIds.value = stored.secondStepCardsIds
 		sessionCardIds.value = stored.sessionCardIds
+		mistakeIds.value = stored.mistakeIds
 		sessionTopic.value = topicsStore.resolveTopic(stored.topic)
 	} else {
 		// Opened by the shortcut of the installed app. With nothing due in the topic all cards are better than an empty screen
@@ -318,7 +363,7 @@ onMounted(() => {
 onBeforeUnmount(() => window.removeEventListener('keydown', keyHandler))
 
 const keyHandler = (event) => {
-	if (document.querySelector('.q-dialog')) return
+	if (document.querySelector('.q-dialog') || event.target.closest?.('input')) return
 	if (event.code === 'KeyZ' && (event.metaKey || event.ctrlKey)) undoAnswer()
 	if (isEmptyCards.value || finishedSession.value) return
 	if (event.key === ' ' && !event.target.closest?.('button')) {
@@ -346,6 +391,7 @@ const panHandler = ({ offset, isFinal }) => {
 const answer = async (direction) => {
 	if (!isSecondShowing.value || isAnswering.value) return
 	isAnswering.value = true
+	if (speakStore.studyMode === 'typing' && learnCards.value.length > 1) holdKeyboard()
 	dragX.value = direction * window.innerWidth * 1.2
 	await new Promise((resolve) => setTimeout(resolve, FLY_OUT_MS))
 	rememberAnswer(direction)
@@ -371,7 +417,10 @@ const rememberAnswer = (direction) => {
 		direction,
 		progress: pickProgress(card),
 		refreshCardsIds: [...refreshCardsIds.value],
-		secondStepCardsIds: [...secondStepCardsIds.value]
+		secondStepCardsIds: [...secondStepCardsIds.value],
+		mistakeIds: [...mistakeIds.value],
+		/** Set when the answer completes the card */
+		statsRecord: null
 	}
 }
 
@@ -379,14 +428,16 @@ const rememberAnswer = (direction) => {
 const undoAnswer = async () => {
 	if (!lastAnswer.value || isAnswering.value) return
 	isAnswering.value = true
-	const { id, direction, progress, ...queues } = lastAnswer.value
+	const { id, direction, progress, statsRecord, ...queues } = lastAnswer.value
 	lastAnswer.value = null
 
 	const stored = cardsStore.getCards.find((card) => card.id === id)
 	const isChanged = stored && (stored.level !== progress.level || (stored.date ?? null) !== progress.date)
 	if (isChanged) await saveUntilDue(id, progress, true)
 
+	if (statsRecord) statsStore.undoLearned(statsRecord)
 	refreshCardsIds.value = queues.refreshCardsIds
+	mistakeIds.value = queues.mistakeIds
 	secondStepCardsIds.value = queues.secondStepCardsIds
 	currentCardId.value = id
 	answeredCardId.value = null
@@ -426,6 +477,7 @@ const completeCard = async () => {
 	refreshCardsIds.value = refreshCardsIds.value.filter((card) => card.id !== completed.id)
 
 	if (!cardInSecondStep) {
+		lastAnswer.value.statsRecord = statsStore.addLearned({ hasMistake: Boolean(completed.isForgotten) })
 		secondStepCardsIds.value = secondStepCardsIds.value.filter((card) => card.id !== completed.id)
 		await saveUntilDue(completed.id, getLearnedProgress(completed, { isForgotten: completed.isForgotten }), false)
 	}
@@ -441,6 +493,7 @@ const refreshCard = () => {
 	const current = getCurrentCard.value
 	const refreshed = { ...current, isForgotten: true }
 	currentCardId.value = null
+	if (!mistakeIds.value.includes(current.id)) mistakeIds.value.push(current.id)
 
 	if (!cardIsExistInRefreshCards(refreshed.id)) {
 		// Only the first mistake of the session lowers the level
@@ -451,8 +504,14 @@ const refreshCard = () => {
 		refreshCardsIds.value.push(refreshed)
 	}
 }
+const checkTyped = () => {
+	const card = getCurrentCard.value
+	const result = checkAnswer(typedText.value, card.word)
+	verdict.value = result === 'wrong' && isSynonym(typedText.value, card, cardsStore.getCards) ? 'synonym' : result
+	cardRef.value.flip()
+}
 const cardClickHandler = (shownSide) => {
-	if (shownSide === 'translate' && !isSecondShowing.value) speakStore.speak(getCurrentCard.value?.word)
+	if (shownSide === 'translate' && !isSecondShowing.value) speakStore.autoSpeak(getCurrentCard.value?.word)
 	isSecondShowing.value ||= true
 }
 const cardDeleteHandler = (cardId) => {
@@ -598,6 +657,12 @@ const cardIsExistInRefreshCards = (id) => refreshCardsIds.value.map((card) => ca
 			background: var(--c-learned);
 			color: var(--c-on-state);
 		}
+
+		// The other answer is suggested, but this one works too
+		&--unlikely {
+			background: var(--c-inset);
+			color: var(--c-muted);
+		}
 	}
 
 	&__result {
@@ -609,9 +674,50 @@ const cardIsExistInRefreshCards = (id) => refreshCardsIds.value.map((card) => ca
 		gap: 10px;
 		padding-bottom: 48px;
 		text-align: center;
+
+		p {
+			margin: 0;
+		}
+
+		// The list may be longer than the screen, the buttons stay in sight
+		&--list {
+			justify-content: flex-start;
+			min-height: 0;
+			padding-bottom: 0;
+			overflow-y: auto;
+			touch-action: pan-y;
+		}
+	}
+
+	&__streak {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		padding: 6px 14px 6px 10px;
+		border-radius: 18px;
+		background: var(--c-sun);
+		color: var(--c-sun-ink);
+		font-weight: 700;
+	}
+
+	&__result--list &__result-mark {
+		width: 64px;
+		height: 64px;
+		margin: 6px 0 4px;
+		border-radius: 20px;
+		font-size: 36px;
+	}
+
+	&__result--list &__result-actions {
+		position: sticky;
+		bottom: 0;
+		margin-top: auto;
+		padding-top: 12px;
+		background: var(--c-page);
 	}
 
 	&__result-mark {
+		flex: none;
 		display: grid;
 		place-items: center;
 		width: 104px;

@@ -14,7 +14,7 @@ import $snackBar from '@/services/snackBar'
 import helpers from '@/helpers'
 import { subscribe } from '@/helpers/liveData'
 import { applyWrite } from '@/helpers/offline'
-import { getCardState, getNewProgress, orderForStudy } from '@/helpers/cardSchedule'
+import { getCardState, getNewProgress, isHardCard, orderForStudy } from '@/helpers/cardSchedule'
 import { pickSessionCardIds } from '@/helpers/studySession'
 import { filterCardsByProfile, getCardsOwnedByProfile, sessionStorageKey } from '@/helpers/profiles'
 
@@ -101,6 +101,7 @@ export const useCardsStore = defineStore('cards', () => {
 	}
 	const getKnownCards = computed(() => cardsByState.value.known)
 	const getLearnedCards = computed(() => cardsByState.value.learned)
+	const getHardCards = computed(() => cards.value.filter(isHardCard).sort((a, b) => b.difficulty - a.difficulty || a.stability - b.stability))
 	// getters
 
 	// actions
@@ -246,6 +247,7 @@ export const useCardsStore = defineStore('cards', () => {
 		getCards,
 		getLearnedCards,
 		getKnownCards,
+		getHardCards,
 		getToLearnCards,
 		cards,
 		allCards,

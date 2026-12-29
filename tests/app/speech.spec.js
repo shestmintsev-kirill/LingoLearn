@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/dom'
 import { describe, expect, it } from 'vitest'
-import { button, click, makeProfile, openApp, seedAccount } from '../support/app'
+import { button, click, daysAgo, makeProfile, openApp, seedAccount } from '../support/app'
 import { spoken } from '../support/browser'
 
 const profiles = {
@@ -34,5 +34,43 @@ describe('reading aloud', () => {
 		await click(user, 'Stop')
 		await button('Listen')
 		expect(spoken).toHaveLength(1)
+	})
+})
+
+describe('words read by themselves', () => {
+	const words = () => spoken.map(({ text }) => text).filter((text) => text.trim())
+	const due = { level: 4, date: daysAgo(30), stability: 10, difficulty: 5 }
+	const answer = async (user) => {
+		await click(user, 'Show answer')
+		await click(user, 'Got it')
+		await button('Show answer')
+	}
+
+	it('are all cards of a session, each when it appears', async () => {
+		seedAccount({ cards: { dog: due, cat: due }, profiles: { default: makeProfile() } })
+		const { user } = await openApp()
+		await click(user, 'Start')
+		await waitFor(() => expect(words()).toHaveLength(1))
+		await answer(user)
+		await waitFor(() => expect(words().sort()).toEqual(['cat', 'dog']))
+	})
+
+	it('wait for the answer when the card starts with the translation', async () => {
+		seedAccount({ cards: { dog: due }, profiles: { default: makeProfile({ typeAnswers: true }) } })
+		const { user } = await openApp()
+		await click(user, 'Start')
+		await button('Show answer')
+		expect(words()).toEqual([])
+		await click(user, 'Show answer')
+		await waitFor(() => expect(words()).toEqual(['dog']))
+	})
+
+	it('are silent when it is turned off', async () => {
+		seedAccount({ cards: { dog: due, cat: due }, profiles: { default: makeProfile({ autoPlay: false }) } })
+		const { user } = await openApp()
+		await click(user, 'Start')
+		await answer(user)
+		await click(user, 'Listen')
+		await waitFor(() => expect(words()).toHaveLength(1)) // only the button
 	})
 })

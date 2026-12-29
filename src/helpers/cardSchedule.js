@@ -41,11 +41,18 @@ const getMemory = ({ level, stability, difficulty }) => {
 	return level > FIRST_LEVEL ? { stability: getOldInterval(+level), difficulty: OLD_CARD_DIFFICULTY } : null
 }
 
-const getDayStart = (date) => {
+export const getDayStart = (date) => {
 	const day = new Date(date)
 	day.setHours(day.getHours() - DAY_START_HOUR)
 	day.setHours(DAY_START_HOUR, 0, 0, 0)
 	return day
+}
+
+/** '2026-12-29' by the clock of the device */
+export const getDayKey = (date) => {
+	const day = getDayStart(date)
+	const pad = (number) => String(number).padStart(2, '0')
+	return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`
 }
 
 /** Rounded, because a day lasts 23 or 25 hours when the clocks change */
@@ -104,6 +111,14 @@ export const parseProgress = ({ level, date, stability, difficulty, isLapsed } =
 		isLapsed: isLapsed === true
 	})
 }
+
+/** A mistake in a card known before gives more than this, the first answer to a new card gives less */
+const HARD_DIFFICULTY = 7
+/** Remembered for so many days, a card is not hard any more */
+const HARD_MAX_STABILITY = 21
+
+/** Forgotten after it was known and not remembered well since. Correct answers hardly lower the difficulty, so stability decides when it is over */
+export const isHardCard = ({ difficulty, stability }) => difficulty >= HARD_DIFFICULTY && stability < HARD_MAX_STABILITY
 
 /** Milliseconds until the card is due again, 0 if it is due already */
 export const getTimeUntilDue = (card, now = new Date()) => {

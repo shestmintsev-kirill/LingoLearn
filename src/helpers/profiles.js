@@ -9,6 +9,8 @@ export const defaultProfileSettings = {
 	pitch: 1,
 	rate: 1,
 	withShuffle: true,
+	typeAnswers: false,
+	autoPlay: true,
 	showExamples: true
 }
 

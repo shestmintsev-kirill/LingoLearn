@@ -18,6 +18,8 @@ export const useSpeakStore = defineStore('speak', () => {
 	const speakingText = ref('')
 	const currentLanguage = ref('en')
 	const withShuffle = ref(true)
+	const typeAnswers = ref(false)
+	const autoPlay = ref(true)
 	const showExamples = ref(true)
 	const isRestoringSettings = ref(false)
 	const settingsHydrated = ref(false)
@@ -40,6 +42,17 @@ export const useSpeakStore = defineStore('speak', () => {
 			index
 		}))
 	)
+	/** 'mixed' | 'word' | 'typing', see StudyModeSheet. Typing leaves the shuffle as it was */
+	const studyMode = computed({
+		get: () => {
+			if (typeAnswers.value) return 'typing'
+			return withShuffle.value ? 'mixed' : 'word'
+		},
+		set: (mode) => {
+			typeAnswers.value = mode === 'typing'
+			if (mode !== 'typing') withShuffle.value = mode === 'mixed'
+		}
+	})
 	const isSpeaking = computed(() => speech.isPlaying.value)
 
 	const speak = (textToSpeak) => {
@@ -53,6 +66,12 @@ export const useSpeakStore = defineStore('speak', () => {
 			speakingText.value = textToSpeak
 			speech.speak()
 		}
+	}
+
+	/** Reads a word that has just appeared. Unlike the button, it does not stop the same word */
+	const autoSpeak = (text) => {
+		const isRead = isSpeaking.value && text === speakingText.value
+		if (autoPlay.value && text && !isRead) speak(text)
 	}
 
 	const stopSpeak = () => {
@@ -99,6 +118,8 @@ export const useSpeakStore = defineStore('speak', () => {
 		rate.value = profile.rate
 		pitch.value = profile.pitch
 		withShuffle.value = profile.withShuffle
+		typeAnswers.value = profile.typeAnswers
+		autoPlay.value = profile.autoPlay
 		showExamples.value = profile.showExamples
 		currentLanguage.value = profile.lang
 		resolveCurrentVoice()
@@ -114,6 +135,8 @@ export const useSpeakStore = defineStore('speak', () => {
 				currentVoice: currentVoice.value,
 				lang: currentLanguage.value,
 				withShuffle: withShuffle.value,
+				typeAnswers: typeAnswers.value,
+				autoPlay: autoPlay.value,
 				showExamples: showExamples.value
 			})
 			if (showToast) {
@@ -142,8 +165,8 @@ export const useSpeakStore = defineStore('speak', () => {
 		{ flush: 'sync' }
 	)
 
-	const getSettingsKey = ({ pitch, rate, lang, withShuffle, showExamples, currentVoice }) =>
-		JSON.stringify([pitch, rate, lang, withShuffle, showExamples, currentVoice?.label ?? null])
+	const getSettingsKey = ({ pitch, rate, lang, withShuffle, typeAnswers, autoPlay, showExamples, currentVoice }) =>
+		JSON.stringify([pitch, rate, lang, withShuffle, typeAnswers, autoPlay, showExamples, currentVoice?.label ?? null])
 
 	// Settings of the open profile changed on another device. Without this the next save here would bring the old ones back
 	watch(
@@ -157,6 +180,8 @@ export const useSpeakStore = defineStore('speak', () => {
 				rate: rate.value,
 				lang: currentLanguage.value,
 				withShuffle: withShuffle.value,
+				typeAnswers: typeAnswers.value,
+				autoPlay: autoPlay.value,
 				showExamples: showExamples.value,
 				currentVoice: currentVoice.value
 			})
@@ -205,7 +230,7 @@ export const useSpeakStore = defineStore('speak', () => {
 		{ flush: 'sync' }
 	)
 
-	watch([pitch, rate, currentVoice, withShuffle, showExamples], scheduleSaveUserSettings, { deep: true })
+	watch([pitch, rate, currentVoice, withShuffle, typeAnswers, autoPlay, showExamples], scheduleSaveUserSettings, { deep: true })
 
 	return {
 		voices,
@@ -214,10 +239,14 @@ export const useSpeakStore = defineStore('speak', () => {
 		currentVoice,
 		getPreparedVoices,
 		withShuffle,
+		typeAnswers,
+		studyMode,
+		autoPlay,
 		showExamples,
 		saveUserSettings,
 		setSpeechSynthesis,
 		speak,
+		autoSpeak,
 		stopSpeak,
 		isSpeaking,
 		speakingText,

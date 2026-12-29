@@ -38,6 +38,21 @@
 
 		<h2 class="settings__heading">Studying</h2>
 		<section class="surface settings__group">
+			<button
+				type="button"
+				class="settings__row"
+				@click="modeSheetRef.open()"
+			>
+				<span>How to study</span>
+				<span class="settings__row-value">
+					{{ getStudyModeLabel(speakStore.studyMode) }}
+					<q-icon
+						:name="iconExpandMore"
+						size="20px"
+					/>
+				</span>
+			</button>
+			<StudyModeSheet ref="modeSheetRef" />
 			<q-toggle
 				v-model="speakStore.showExamples"
 				class="settings__toggle"
@@ -46,10 +61,10 @@
 				left-label
 			/>
 			<q-toggle
-				v-model="speakStore.withShuffle"
+				v-model="speakStore.autoPlay"
 				class="settings__toggle"
 				color="primary"
-				label="Shuffle sides"
+				label="Read words aloud"
 				left-label
 			/>
 		</section>
@@ -172,8 +187,10 @@ import { buildCardsExport, getExportFileName } from '@/helpers/cardExport'
 import { saveFile } from '@/services/saveFile'
 import { languages } from '@/common/languages'
 import { getSavedTheme, setTheme, themeOptions } from '@/services/theme'
-import { iconDelete, iconExport, iconLogout, iconReload } from '@/common/icons'
+import { iconDelete, iconExpandMore, iconExport, iconLogout, iconReload } from '@/common/icons'
+import { getStudyModeLabel } from '@/common/studyModes'
 import SpeakButton from '@/components/SpeakButton/SpeakButton.vue'
+import StudyModeSheet from '@/components/StudyModeSheet/StudyModeSheet.vue'
 
 const initialTexts = {
 	en: "This text is for checking the current speaker's voice",
@@ -188,6 +205,7 @@ const cardsStore = useCardsStore()
 const profilesStore = useProfilesStore()
 const $q = useQuasar()
 
+const modeSheetRef = ref(null)
 const theme = ref(getSavedTheme())
 const accountName = computed(() => authStore.user?.displayName || authStore.user?.email || '')
 const text = ref(initialTexts[speakStore.currentLanguage])
@@ -275,6 +293,28 @@ const logout = () => {
 
 	&__group {
 		padding: 12px 16px;
+	}
+
+	&__row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		width: 100%;
+		min-height: 48px;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+
+	&__row-value {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		color: var(--c-muted);
 	}
 
 	&__toggle {

@@ -20,7 +20,7 @@ beforeEach(async () => {
 	await env.clearFirestore()
 	await env.withSecurityRulesDisabled(async (context) => {
 		const db = context.firestore()
-		const paths = ['users/owner/cards/dog', 'settings/owner', `settings/${email}`, `${email}/dog`]
+		const paths = ['users/owner/cards/dog', 'users/owner/stats/2026', 'settings/owner', `settings/${email}`, `${email}/dog`]
 		await Promise.all(paths.map((path) => setDoc(doc(db, path), card)))
 	})
 })
@@ -47,6 +47,11 @@ describe('the owner', () => {
 		await expectAccess(assertSucceeds, owner(), 'users/owner/cards', 'dog')
 	})
 
+	it('works with own statistics', async () => {
+		await assertSucceeds(getDocs(collection(owner(), 'users/owner/stats')))
+		await expectAccess(assertSucceeds, owner(), 'users/owner/stats', '2026')
+	})
+
 	it('works with own settings', async () => {
 		const ref = doc(owner(), 'settings/owner')
 		await assertSucceeds(getDoc(ref))
@@ -58,6 +63,11 @@ describe.each(Object.entries(strangers))('%s', (name, getDb) => {
 	it('has no access to the cards', async () => {
 		await assertFails(getDocs(collection(getDb(), 'users/owner/cards')))
 		await expectAccess(assertFails, getDb(), 'users/owner/cards', 'dog')
+	})
+
+	it('has no access to the statistics', async () => {
+		await assertFails(getDocs(collection(getDb(), 'users/owner/stats')))
+		await expectAccess(assertFails, getDb(), 'users/owner/stats', '2026')
 	})
 
 	it('has no access to the settings', async () => {

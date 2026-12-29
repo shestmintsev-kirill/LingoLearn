@@ -3,6 +3,11 @@
  * Behaves like the real one where the app depends on it: a write is seen locally at once, while its promise waits for the server.
  */
 const DELETED = Symbol('deleteField')
+class Increment {
+	constructor(by) {
+		this.by = by
+	}
+}
 const MAX_BATCH_SIZE = 500
 
 let docs
@@ -26,7 +31,8 @@ const assertSupported = (data) => {
 
 const mergeInto = (target, patch) => {
 	Object.entries(patch).forEach(([key, value]) => {
-		target[key] = isPlainObject(value) && isPlainObject(target[key]) ? mergeInto(target[key], value) : clone(value)
+		if (value instanceof Increment) target[key] = (typeof target[key] === 'number' ? target[key] : 0) + value.by
+		else target[key] = isPlainObject(value) ? mergeInto(isPlainObject(target[key]) ? target[key] : {}, value) : clone(value)
 	})
 	return target
 }
@@ -94,6 +100,7 @@ export const setDoc = async (ref, data, options) => commit([setOperation(ref, da
 export const updateDoc = async (ref, data) => commit([updateOperation(ref, data)])
 export const deleteDoc = async (ref) => commit([deleteOperation(ref)])
 export const deleteField = () => DELETED
+export const increment = (by) => new Increment(by)
 export const addDoc = async (parent, data) => {
 	const ref = doc(parent)
 	await setDoc(ref, data)

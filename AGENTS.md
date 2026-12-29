@@ -19,20 +19,22 @@ Before you call a change done, run the tests, lint and build. Look at visual cha
 
 ## Where things are
 
-- `src/helpers` — logic without UI: `cardSchedule.js` (when a card is due), `learnQueue.js` and `studySession.js` (a session), `profiles.js`, `bulkImport.js` and `cardExport.js`, `offline.js`, `liveData.js` (live updates that survive errors), `topics.js`.
+- `src/helpers` — logic without UI: `cardSchedule.js` (when a card is due), `learnQueue.js` and `studySession.js` (a session), `profiles.js`, `bulkImport.js` and `cardExport.js`, `offline.js`, `liveData.js` (live updates that survive errors), `topics.js`, `activity.js` (days and the streak), `typedAnswer.js` (checks a typed word), `keyboard.js` (opens it on iOS).
 - `src/stores` — Pinia stores. Only they write to Firestore. `cards.js` keeps all cards of the account and filters them by the active profile.
 - `src/views` — screens. `Layout.vue` switches them by `?page=`, the router has a single route.
 - `src/components` — dialogs and shared parts. `src/common/icons.js` — every icon under its own name.
 - `src/styles/theme.scss` — colors of both themes as CSS variables.
 - `tests/unit` — helpers and services, `tests/app` — the whole app, `tests/rules` — access to Firestore, `tests/support` — replacements for Firebase and the browser.
 
-Data in Firestore: cards in `users/{uid}/cards/{id}`, profiles and settings in `settings/{uid}`.
+Data in Firestore: cards in `users/{uid}/cards/{id}`, profiles and settings in `settings/{uid}`, learned cards per day in `users/{uid}/stats/{year}`.
 
 ## Rules that are easy to break
 
 - **Cards are the user's work.** Do not lose or change them silently. Old cards may have no `profileId`, `topics`, `stability`, `difficulty`, `isLapsed` or `example`, or have spaces around the word: the code must accept them.
 - **Topics live only on cards** (`topics: ['food']`), there is no list of them. Compare names with `getTopicKey`, "Food" and "food" are one topic. A topic narrows a session, but never makes a card due earlier.
 - **Learning rules** (levels, intervals, FSRS settings, what a mistake costs) change only with the owner's consent. It is FSRS-6 on purpose, see the comment in `cardSchedule.js`.
+- **Statistics are only added to**, with `increment`: several devices count the same day. A day starts at 4 am, use `getDayKey`.
+- **The app only suggests** whether a typed word is right, the answer is the user's: "Again" or "Got it".
 - **The app works offline.** The promise of a Firestore write waits for the server, offline it never resolves. Wrap writes in `applyWrite` and reads in `loadDoc`. An empty cache is not an empty account.
 - **Listen to Firestore with `subscribe`**, not `onSnapshot`: after an error Firestore drops a listener for good.
 - **The account may be open on several devices.** Cards and profiles come live, but which profile is open is up to each device.

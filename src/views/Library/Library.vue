@@ -160,7 +160,7 @@
 			v-else
 			class="library__empty"
 		>
-			<p class="app-muted">{{ cardsStore.getCards.length ? 'No cards match these filters.' : 'No cards in this profile yet.' }}</p>
+			<p class="app-muted">{{ emptyText }}</p>
 			<q-btn
 				v-if="cardsStore.getCards.length"
 				flat
@@ -272,6 +272,12 @@ const topicOptions = computed(() => [
 	{ label: 'No topic', value: NO_TOPIC, count: filterCardsByTopic(foundCards.value, NO_TOPIC).length },
 	...topicsStore.names.map((name) => ({ label: name, value: name, count: foundCounts.value.get(getTopicKey(name)) ?? 0 }))
 ])
+
+const emptyText = computed(() => {
+	if (!cardsStore.getCards.length) return 'No cards in this profile yet.'
+	if (libraryStore.cardState === 'getHardCards' && !cardsStore.getHardCards.length) return 'No hard cards. Words you knew and forgot will be here.'
+	return 'No cards match these filters.'
+})
 
 const cardsList = computed(() => {
 	const cards = [...filterCardsByTopic(foundCards.value, topic.value)]
