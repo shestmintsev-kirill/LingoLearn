@@ -23,8 +23,9 @@ export const useSpeakStore = defineStore('speak', () => {
 	const pendingSavedVoice = ref(null)
 	const isSafariVoiceInitialized = ref(false)
 
-	const voicesAccordingByLang = computed(() => voices.value.filter((voice) => voice.lang.includes(currentLanguage.value)))
+	const voicesAccordingByLang = computed(() => voices.value.filter((voice) => voice.lang.startsWith(currentLanguage.value)))
 	const speech = useSpeechSynthesis(speakingText, {
+		lang: currentLanguage, // for devices without a list of voices
 		voice: computed(() => voicesAccordingByLang.value[currentVoice.value?.index]),
 		rate,
 		pitch
@@ -53,10 +54,6 @@ export const useSpeakStore = defineStore('speak', () => {
 		}
 	}
 
-	const pause = () => {
-		speechSynthesis.pause()
-	}
-
 	const stopSpeak = () => {
 		speech.stop()
 	}
@@ -71,7 +68,7 @@ export const useSpeakStore = defineStore('speak', () => {
 				prepared.find((voice) => voice.label === saved.label) ?? prepared[0]
 		} else if (!currentVoice.value) {
 			const safariCondition = (voice) => voice.label.includes('Samantha') || voice.label.includes('Саманта')
-			if (appStore.userBrowser === 'safari') {
+			if (appStore.isSafari) {
 				currentVoice.value = prepared.find(safariCondition) ?? prepared.at(-1)
 			} else {
 				currentVoice.value = prepared.at(-1) ?? prepared[0]
@@ -83,6 +80,15 @@ export const useSpeakStore = defineStore('speak', () => {
 	let saveSettingsTimer = null
 	let hydrationTimer = null
 	let lastSaveToastAt = 0
+
+	/** Restoring settings is not a change made by the user, so it is not saved */
+	const pauseSaving = () => {
+		settingsHydrated.value = false
+		clearTimeout(hydrationTimer)
+		hydrationTimer = setTimeout(() => {
+			settingsHydrated.value = true
+		}, 800)
+	}
 
 	const applyProfileSettings = (profile) => {
 		isRestoringSettings.value = true
@@ -96,11 +102,7 @@ export const useSpeakStore = defineStore('speak', () => {
 		currentLanguage.value = profile.lang
 		resolveCurrentVoice()
 		isRestoringSettings.value = false
-		settingsHydrated.value = false
-		clearTimeout(hydrationTimer)
-		hydrationTimer = setTimeout(() => {
-			settingsHydrated.value = true
-		}, 800)
+		pauseSaving()
 	}
 
 	const saveUserSettings = async ({ showToast = true, profileId = profilesStore.activeProfileId } = {}) => {
@@ -121,7 +123,7 @@ export const useSpeakStore = defineStore('speak', () => {
 				}
 			}
 		} catch (error) {
-			$snackBar.error('Some error')
+			$snackBar.error('Settings were not saved')
 			console.warn(error)
 		}
 	}
@@ -153,9 +155,10 @@ export const useSpeakStore = defineStore('speak', () => {
 		if (!availableVoices.length) return
 
 		voices.value = availableVoices
+		if (!currentVoice.value) pauseSaving()
 		resolveCurrentVoice()
 
-		if (appStore.userBrowser === 'safari' && !isSafariVoiceInitialized.value) {
+		if (appStore.isSafari && !isSafariVoiceInitialized.value) {
 			isSafariVoiceInitialized.value = true
 			setTimeout(() => speak(' '), 100)
 		}
@@ -191,7 +194,6 @@ export const useSpeakStore = defineStore('speak', () => {
 		saveUserSettings,
 		setSpeechSynthesis,
 		speak,
-		pause,
 		stopSpeak,
 		isSpeaking,
 		speakingText,

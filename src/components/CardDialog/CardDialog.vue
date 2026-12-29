@@ -118,13 +118,12 @@
 
 <script setup>
 import { useDialogPluginComponent } from 'quasar'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useCardsStore } from '@/stores/cards'
 import { useClipboard, useSpeechRecognition } from '@vueuse/core'
 import { useAppStore } from '@/stores/app'
 import { useSpeakStore } from '@/stores/speak'
 import $snackBar from '@/services/snackBar'
-import helpers from '@/helpers'
 import { iconClose, iconCopy, iconMic } from '@/common/icons'
 
 defineEmits([...useDialogPluginComponent.emits])
@@ -156,11 +155,11 @@ const {
 
 let speechTimeout
 
-const form = ref({
-	word: '',
-	translate: '',
-	example: ''
-})
+const emptyForm = { word: '', translate: '', example: '' }
+const isEditMode = Boolean(props.card)
+const { word, translate, example } = { ...emptyForm, ...props.card } // old cards may have no example
+const initialForm = { word, translate, example }
+const form = ref({ ...initialForm })
 const sourceRecognition = ref('')
 const isSaving = ref(false)
 const { copy, isSupported: clipboardIsSupported } = useClipboard({ source: form.value.word })
@@ -173,22 +172,17 @@ const rules = computed(() => {
 		word: [
 			(val) => !!val?.trim() || 'Please type something',
 			(val) => {
-				const word = val.toLowerCase()
-				const isUnchanged = isEditMode.value && props.card.word?.toLowerCase() === word
-				return isUnchanged || !cardsStore.cards.some((card) => card.word?.toLowerCase() === word) || 'Word already exists'
+				const newWord = val.trim().toLowerCase()
+				const isTaken = cardsStore.cards.some((card) => card.id !== props.card?.id && card.word?.trim().toLowerCase() === newWord)
+				return !isTaken || 'Word already exists'
 			}
 		]
 	}
 })
-const isEditMode = computed(() => !!props.card && Object.keys(props.card).length)
-const isSaveDisabled = computed(() => {
-	if (!isEditMode.value) return false
-	const { word, translate, example } = props.card
-	const initCard = { word, translate, example }
-	return helpers.isEqualObjects(form.value, initCard)
-})
+const isSaveDisabled = computed(() => isEditMode && Object.keys(initialForm).every((field) => form.value[field] === initialForm[field]))
 
 watch(speechResult, (result) => {
+	if (!sourceRecognition.value) return // a late result of a stopped dictation
 	form.value[sourceRecognition.value] = result
 
 	clearTimeout(speechTimeout)
@@ -196,13 +190,6 @@ watch(speechResult, (result) => {
 		stopRecognition()
 		sourceRecognition.value = ''
 	}, 2500)
-})
-
-onMounted(() => {
-	if (isEditMode.value) {
-		const { word, translate, example } = props.card
-		form.value = { word, translate, example }
-	}
 })
 
 const speechRecognitionHandler = (sourceName) => {
@@ -223,9 +210,10 @@ const copyWordValue = () => {
 const onSubmit = async () => {
 	isSaving.value = true
 	try {
-		if (isEditMode.value) await cardsStore.updateCard(props.card.id, form.value)
-		else await cardsStore.addNewWord(form.value)
-		props.updateCallBack({ ...form.value, id: props.card?.id })
+		const card = Object.fromEntries(Object.entries(form.value).map(([field, value]) => [field, value?.trim() ?? '']))
+		if (isEditMode) await cardsStore.updateCard(props.card.id, card)
+		else await cardsStore.addNewWord(card)
+		props.updateCallBack({ ...card, id: props.card?.id })
 		onDialogOK()
 	} catch (error) {
 		console.warn(error)
@@ -236,11 +224,7 @@ const onSubmit = async () => {
 }
 
 const onReset = () => {
-	form.value = {
-		word: '',
-		translate: '',
-		example: ''
-	}
+	form.value = { ...emptyForm }
 }
 </script>
 

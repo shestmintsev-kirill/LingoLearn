@@ -133,7 +133,7 @@ const continueLabel = computed(() => {
 
 const emptyHint = computed(() => {
 	if (!hasCards.value) return 'Add a word you want to remember'
-	const nearest = Math.min(...cardsStore.getCards.map((card) => getTimeUntilDue(card)))
+	const nearest = Math.min(...cardsStore.getCards.map((card) => getTimeUntilDue(card, cardsStore.now)))
 	return `Next card in ${formatTimeLeft(nearest)}`
 })
 </script>

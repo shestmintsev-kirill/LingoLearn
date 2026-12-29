@@ -88,7 +88,7 @@ const props = defineProps({
 const cardsStore = useCardsStore()
 
 const levelState = computed(() => getLevelState(props.card.level))
-const timeLeft = computed(() => getTimeUntilDue(props.card))
+const timeLeft = computed(() => getTimeUntilDue(props.card, cardsStore.now))
 
 const actions = [
 	{ label: 'Edit', icon: iconEdit, handler: () => cardsStore.showAddingCardDialog(props.card) },

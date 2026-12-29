@@ -116,7 +116,7 @@
 			<CardBtns
 				:card="getCurrentCard"
 				:disable="isAnswering"
-				@editAction="cardEditHandler"
+				@editAction="snackBar.success('Card saved')"
 				@deleteAction="cardDeleteHandler"
 			/>
 
@@ -189,8 +189,9 @@ const isDragging = ref(false)
 const isAnswering = ref(false)
 /** State before the last answer, null if there is nothing to undo */
 const lastAnswer = ref(null)
-/** The card returned by undo stays on top of the shuffled queue */
-const returnedCardId = ref(null)
+/** The queue is shuffled on every change, but the card on the screen stays until it is answered */
+const currentCardId = ref(null)
+const answeredCardId = ref(null)
 
 const dueCount = computed(() => cardsStore.getToLearnCards.length)
 
@@ -200,7 +201,8 @@ const learnCards = computed(() =>
 		sessionCardIds: sessionCardIds.value,
 		refreshCardsIds: refreshCardsIds.value,
 		secondStepCardsIds: secondStepCardsIds.value,
-		firstCardId: returnedCardId.value,
+		firstCardId: currentCardId.value,
+		lastCardId: answeredCardId.value,
 		shuffleArray: helpers.shuffleArray
 	})
 )
@@ -231,18 +233,18 @@ const syncCurrentCardPresentation = (card) => {
 
 watch(
 	() => learnCards.value[0]?.id,
-	() => syncCurrentCardPresentation(learnCards.value[0]),
+	(id) => {
+		currentCardId.value = id ?? null
+		// Deleted, or learned on another device: the next card starts from its front side
+		if (!isAnswering.value) isSecondShowing.value = false
+		syncCurrentCardPresentation(learnCards.value[0])
+	},
 	{ immediate: true }
 )
 
-const getStoredCard = (cardId) => cardsStore.getCards.find(({ id }) => id === cardId)
-
 const getCurrentCard = computed(() => {
 	const card = learnCards.value[0]
-	if (!card) return {}
-	// Session queues keep copies of cards, so the level there is outdated after "Again" or a reset
-	const level = getStoredCard(card.id)?.level ?? card.level
-	return { ...card, level, isTranslateShow: currentIsTranslateShow.value }
+	return card ? { ...card, isTranslateShow: currentIsTranslateShow.value } : {}
 })
 
 watch(learnCards, (nv) => {
@@ -261,14 +263,6 @@ watch(learnCards, (nv) => {
 		})
 	}
 })
-
-// Show the next card from its front side as soon as the current one is deleted
-watch(
-	() => cardsStore.getCards.length,
-	(count, prevCount) => {
-		if (count < prevCount) isSecondShowing.value = false
-	}
-)
 
 const startSession = (limit) => {
 	sessionCardIds.value = pickSessionCardIds(cardsStore.getToLearnCards, limit, helpers.shuffleArray)
@@ -335,8 +329,10 @@ const answer = async (direction) => {
 	dragX.value = direction * window.innerWidth * 1.2
 	await new Promise((resolve) => setTimeout(resolve, FLY_OUT_MS))
 	rememberAnswer(direction)
+	answeredCardId.value = getCurrentCard.value.id
 	if (direction > 0) await completeCard()
 	else refreshCard()
+	currentCardId.value = learnCards.value[0]?.id ?? null
 	isSecondShowing.value = false
 	// Return without a transition
 	isDragging.value = true
@@ -349,8 +345,7 @@ const answer = async (direction) => {
 }
 
 const rememberAnswer = (direction) => {
-	const { id, level } = getCurrentCard.value
-	const { date, relearn = false } = getStoredCard(id) ?? {}
+	const { id, level, date, relearn = false } = getCurrentCard.value
 	lastAnswer.value = {
 		id,
 		direction,
@@ -367,13 +362,14 @@ const undoAnswer = async () => {
 	const { id, direction, progress, ...queues } = lastAnswer.value
 	lastAnswer.value = null
 
-	const stored = getStoredCard(id)
+	const stored = cardsStore.getCards.find((card) => card.id === id)
 	const isChanged = stored && (stored.level !== progress.level || stored.date !== progress.date)
 	if (isChanged) await saveUntilDue(id, progress, true)
 
 	refreshCardsIds.value = queues.refreshCardsIds
 	secondStepCardsIds.value = queues.secondStepCardsIds
-	returnedCardId.value = id
+	currentCardId.value = id
+	answeredCardId.value = null
 	finishedSession.value = null
 	isSecondShowing.value = true
 
@@ -404,7 +400,7 @@ const saveUntilDue = (id, body, isDue) => {
 
 const completeCard = async () => {
 	const completed = { ...getCurrentCard.value }
-	returnedCardId.value = null
+	currentCardId.value = null
 
 	const { cardInSecondStep } = setCardToSecondStep(completed)
 	refreshCardsIds.value = refreshCardsIds.value.filter((card) => card.id !== completed.id)
@@ -413,12 +409,6 @@ const completeCard = async () => {
 		secondStepCardsIds.value = secondStepCardsIds.value.filter((card) => card.id !== completed.id)
 		const progress = { level: completed.level + 1, date: new Date().toISOString(), relearn: Boolean(completed.isForgotten) }
 		await saveUntilDue(completed.id, progress, false)
-	}
-
-	if (!learnCards.value.length) return
-
-	while (getCurrentCard.value?.id === completed.id && secondStepCardsIds.value.length > 1) {
-		secondStepCardsIds.value = helpers.shuffleArray(secondStepCardsIds.value)
 	}
 }
 const setCardToSecondStep = (card) => {
@@ -430,7 +420,7 @@ const setCardToSecondStep = (card) => {
 }
 const refreshCard = () => {
 	const refreshed = { ...getCurrentCard.value, isForgotten: true }
-	returnedCardId.value = null
+	currentCardId.value = null
 
 	if (!cardIsExistInRefreshCards(refreshed.id)) {
 		const level = refreshed.level > 1 ? refreshed.level - 1 : 1
@@ -440,25 +430,10 @@ const refreshCard = () => {
 		delete refreshed.firstWasTranslate
 		refreshCardsIds.value.push(refreshed)
 	}
-
-	while (getCurrentCard.value?.id === refreshed.id && refreshCardsIds.value.length > 1) {
-		refreshCardsIds.value = helpers.shuffleArray(refreshCardsIds.value)
-	}
 }
 const cardClickHandler = (currentStateOfCard) => {
 	if (currentStateOfCard.value === 'translate' && !isSecondShowing.value) speakStore.speak(getCurrentCard.value?.word)
 	isSecondShowing.value ||= true
-}
-const cardEditHandler = (updCard) => {
-	const { word, translate, example } = updCard
-	lastAnswer.value = null // it holds the old text
-	const updFn = (card) => {
-		if (card.id === updCard.id) return { ...card, word, translate, example }
-		return card
-	}
-	secondStepCardsIds.value = secondStepCardsIds.value.map(updFn)
-	refreshCardsIds.value = refreshCardsIds.value.map(updFn)
-	snackBar.success('Card saved')
 }
 const cardDeleteHandler = (cardId) => {
 	lastAnswer.value = null // it may hold the deleted card

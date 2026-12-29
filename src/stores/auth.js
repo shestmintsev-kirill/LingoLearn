@@ -142,7 +142,7 @@ export const useAuthStore = defineStore('auth', () => {
 		}
 	}
 	const createUserCollection = async () => {
-		const { uid, email } = user.value
+		const { uid, email, emailVerified } = user.value
 		const settingsRef = userSettingsDoc(uid)
 		// Runs once per account: repeating the legacy copy would bring deleted cards back
 		const isMigrated = (snap) => Boolean(snap?.data()?.legacyMigrated)
@@ -150,12 +150,15 @@ export const useAuthStore = defineStore('auth', () => {
 		// Only server data from here: an empty cache must not look like an empty account
 		if (isMigrated(await getDocFromServer(settingsRef))) return
 
-		const legacySnap = await getDocsFromServer(legacyCardsCollection(email))
-		await migrateLegacyCards(uid, email)
-		await migrateLegacySettings(uid, email)
+		// Data saved under the email is open only to its confirmed owner, see firestore.rules
+		const hasLegacyCards = emailVerified && !(await getDocsFromServer(legacyCardsCollection(email))).empty
+		if (emailVerified) {
+			await migrateLegacyCards(uid, email)
+			await migrateLegacySettings(uid, email)
+		}
 
 		const cardsSnap = await getDocsFromServer(userCardsCollection(uid))
-		if (!cardsSnap.size && legacySnap.empty) await addDoc(userCardsCollection(uid), welcomeCard)
+		if (!cardsSnap.size && !hasLegacyCards) await addDoc(userCardsCollection(uid), welcomeCard)
 
 		await setDoc(settingsRef, { legacyMigrated: true }, { merge: true })
 	}

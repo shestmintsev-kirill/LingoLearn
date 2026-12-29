@@ -1,4 +1,4 @@
-import { buildLearnCards, getLearnTabBadgeCount } from '@/helpers/learnQueue'
+import { buildLearnCards } from '@/helpers/learnQueue'
 
 const identityShuffle = (arr) => [...arr]
 
@@ -50,27 +50,24 @@ describe('learnQueue', () => {
 		expect(result.map((c) => c.id)).toEqual(['a', 'b', 'c'])
 	})
 
-	it('getLearnTabBadgeCount uses due count without session', () => {
-		expect(
-			getLearnTabBadgeCount({
-				toLearn,
-				stored: null,
-				shuffleArray: identityShuffle
-			})
-		).toBe(3)
-	})
-
-	it('getLearnTabBadgeCount uses session remaining when active', () => {
-		const stored = {
-			sessionCardIds: ['a', 'b'],
-			refreshCardsIds: [],
-			secondStepCardsIds: []
-		}
-		const count = getLearnTabBadgeCount({
-			toLearn: [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
-			stored,
+	it('buildLearnCards takes text and level from the card, not from its copy in the queue', () => {
+		const [first] = buildLearnCards({
+			toLearn: [{ id: 'a', level: 3, word: 'new' }],
+			refreshCardsIds: [{ id: 'a', level: 4, word: 'old', isForgotten: true }],
 			shuffleArray: identityShuffle
 		})
-		expect(count).toBe(2)
+		expect(first).toEqual({ id: 'a', level: 3, word: 'new', isForgotten: true })
+	})
+
+	it('buildLearnCards skips queued cards that are deleted or learned on another device', () => {
+		const result = buildLearnCards({ toLearn, secondStepCardsIds: [{ id: 'gone' }], shuffleArray: identityShuffle })
+		expect(result.map((c) => c.id)).toEqual(['a', 'b', 'c'])
+	})
+
+	it('buildLearnCards does not show the answered card twice in a row', () => {
+		const getIds = (cards) =>
+			buildLearnCards({ toLearn: cards, refreshCardsIds: cards, lastCardId: 'a', shuffleArray: identityShuffle }).map((c) => c.id)
+		expect(getIds([{ id: 'a' }, { id: 'b' }])).toEqual(['b', 'a'])
+		expect(getIds([{ id: 'a' }])).toEqual(['a'])
 	})
 })

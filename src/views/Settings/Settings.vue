@@ -162,7 +162,7 @@ import SpeakButton from '@/components/SpeakButton/SpeakButton.vue'
 const initialTexts = {
 	en: "This text is for checking the current speaker's voice",
 	it: "Questo testo serve per controllare la voce dell'attuale oratore",
-	fr: 'Ce texte sert a verifier la voix actuelle'
+	fr: 'Ce texte sert à vérifier la voix actuelle'
 }
 
 const speakStore = useSpeakStore()

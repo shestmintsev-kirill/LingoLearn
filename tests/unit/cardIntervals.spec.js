@@ -1,38 +1,36 @@
 import { describe, expect, it } from '@jest/globals'
-import { calculateIntervals, formatTimeLeft, getLevelState, getTimeUntilDue, rulesByLevel } from '@/helpers/cardIntervals'
+import { formatTimeLeft, getCardState, getInterval, getLevelState, getTimeUntilDue, rulesByLevel } from '@/helpers/cardIntervals'
 
-describe('calculateIntervals', () => {
-	it('uses zero-day interval for level 1', () => {
-		const now = new Date('2026-01-10T12:00:00.000Z')
-		const result = calculateIntervals(
-			{ level: 1, date: '2026-01-09T12:00:00.000Z' },
-			now
-		)
-		expect(result.lvl).toBe(1)
-		expect(result.intervalForLevel.interval).toBe(0)
-		expect(result.realInterval.days).toBe(1)
+describe('getInterval', () => {
+	it('is zero for level 1 and follows the formula above the table', () => {
+		expect(getInterval({ level: 1 })).toBe(0)
+		expect(getInterval({ level: 12 })).toBe(40)
 	})
 
-	it('falls back to formula for levels above rules table', () => {
-		const now = new Date('2026-01-20T00:00:00.000Z')
-		const result = calculateIntervals(
-			{ level: 12, date: '2026-01-01T00:00:00.000Z' },
-			now
-		)
-		expect(result.intervalForLevel.interval).toBe(40)
-	})
-
-	it('never shortens the interval as the level grows', () => {
-		const getInterval = (level) => calculateIntervals({ level, date: '2026-01-01' }).intervalForLevel.interval
-		const intervals = Array.from({ length: rulesByLevel.length + 5 }, (_, i) => getInterval(i + 1))
+	it('never gets shorter as the level grows', () => {
+		const intervals = Array.from({ length: rulesByLevel.length + 5 }, (_, i) => getInterval({ level: i + 1 }))
 		expect(intervals).toEqual([...new Set(intervals)].sort((a, b) => a - b))
 	})
 
 	it('brings a forgotten card back in a day at any level', () => {
-		const getInterval = (level) => calculateIntervals({ level, date: '2026-01-01', relearn: true }).intervalForLevel.interval
-		expect([1, 2, 10, 15].map(getInterval)).toEqual([0, 1, 1, 1])
+		expect([1, 2, 10, 15].map((level) => getInterval({ level, relearn: true }))).toEqual([0, 1, 1, 1])
 	})
 })
+
+describe('getCardState', () => {
+	const date = '2026-01-01T12:00:00.000Z'
+
+	it('changes to learn exactly when the interval is over', () => {
+		expect(getCardState({ level: 6, date }, new Date('2026-01-08T11:59:59.000Z'))).toBe('learned')
+		expect(getCardState({ level: 6, date }, new Date('2026-01-08T12:00:00.000Z'))).toBe('learn')
+		expect(getCardState({ level: 3, date }, new Date('2026-01-02T12:00:00.000Z'))).toBe('known')
+	})
+
+	it('does not lose a card without a date', () => {
+		expect(getCardState({ level: 7 }, new Date())).toBe('learn')
+	})
+})
+
 describe('time until due', () => {
 	const now = new Date('2026-01-10T12:00:00.000Z')
 

@@ -5,7 +5,7 @@
 			class="shell__scroll"
 		>
 			<div
-				v-if="loading"
+				v-if="isLoading"
 				class="app-spinner-page"
 			>
 				<div
@@ -37,14 +37,14 @@
 			</transition>
 		</main>
 		<div
-			v-if="!loading && !isOnline"
+			v-if="!isLoading && !isOnline"
 			class="shell__offline"
 			role="status"
 		>
 			Offline. Changes will be sent later.
 		</div>
 		<nav
-			v-if="!loading && tabsStore.tab !== 'Cards'"
+			v-if="!isLoading && tabsStore.tab !== 'Cards'"
 			class="tab-bar"
 			aria-label="Main"
 		>
@@ -102,9 +102,11 @@ const cardsStore = useCardsStore()
 const authStore = useAuthStore()
 const profilesStore = useProfilesStore()
 
-const loading = ref(true)
+const isProfileLoading = ref(true)
 const loadError = ref(false)
 const isOnline = useOnline()
+// The study screen picks cards for a session as it opens, so the cards must be there
+const isLoading = computed(() => isProfileLoading.value || !cardsStore.isLoaded)
 const scrollRef = ref(null)
 
 const dueCount = computed(() => cardsStore.getToLearnCards.length)
@@ -125,7 +127,7 @@ const load = async () => {
 		return
 	}
 	speakStore.setSpeechSynthesis()
-	loading.value = false
+	isProfileLoading.value = false
 	// Asks the browser not to evict the saved cards when the device runs low on space
 	navigator.storage?.persist?.().catch(() => {})
 }

@@ -87,8 +87,3 @@ export const hasUnfinishedSession = (stored) => {
 	const hasQueues = (stored.refreshCardsIds?.length ?? 0) > 0 || (stored.secondStepCardsIds?.length ?? 0) > 0
 	return hasQueues
 }
-
-export const plannedSessionCount = (dueCount, selectedSize) => {
-	if (selectedSize === null || selectedSize === undefined) return dueCount
-	return Math.min(selectedSize, dueCount)
-}

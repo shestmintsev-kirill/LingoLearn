@@ -85,7 +85,7 @@
 									{{ item.word || 'Missing word' }}
 								</q-item-label>
 								<q-item-label class="app-muted">
-									{{ item.translate || 'Missing translate' }}
+									{{ item.translate || 'Missing translation' }}
 								</q-item-label>
 								<q-item-label
 									v-if="item.example"
@@ -173,6 +173,8 @@ const onUpload = async () => {
 	try {
 		await cardsStore.bulkAddWords(wordsToUpload)
 		onDialogOK()
+	} catch {
+		// the store has shown the error, the dialog stays open to try again
 	} finally {
 		isUploading.value = false
 	}

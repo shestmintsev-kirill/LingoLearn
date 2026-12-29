@@ -6,7 +6,6 @@ import {
 	getStudySessionSizePreference,
 	hasUnfinishedSession,
 	pickSessionCardIds,
-	plannedSessionCount,
 	resolveSessionSizeSelection,
 	setStudySessionSizePreference
 } from '@/helpers/studySession'
@@ -68,14 +67,6 @@ describe('hasUnfinishedSession', () => {
 
 	it('is false when storage is empty', () => {
 		expect(hasUnfinishedSession(null)).toBe(false)
-	})
-})
-
-describe('plannedSessionCount', () => {
-	it('caps by due count', () => {
-		expect(plannedSessionCount(47, 20)).toBe(20)
-		expect(plannedSessionCount(15, 50)).toBe(15)
-		expect(plannedSessionCount(100, null)).toBe(100)
 	})
 })
 

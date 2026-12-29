@@ -4,6 +4,7 @@ import { addDoc, deleteDoc, doc, onSnapshot, updateDoc, writeBatch } from 'fireb
 import { defineStore, storeToRefs } from 'pinia'
 import { useQuasar } from 'quasar'
 import { computed, ref, watch } from 'vue'
+import { useEventListener, useIntervalFn } from '@vueuse/core'
 import { useAuthStore } from './auth'
 import { useProfilesStore } from './profiles'
 import AddingCardDialog from '@/components/CardDialog/CardDialog.vue'
@@ -11,7 +12,7 @@ import BulkImportDialog from '@/components/BulkImportDialog/BulkImportDialog.vue
 import $snackBar from '@/services/snackBar'
 import helpers from '@/helpers'
 import { applyWrite } from '@/helpers/offline'
-import { calculateIntervals, levelLines } from '@/helpers/cardIntervals'
+import { getCardState } from '@/helpers/cardIntervals'
 import { filterCardsByProfile, getCardsOwnedByProfile, sessionStorageKey } from '@/helpers/profiles'
 
 const BATCH_LIMIT = 500
@@ -30,7 +31,16 @@ export const useCardsStore = defineStore('cards', () => {
 
 	const allCards = ref([])
 	const cards = computed(() => getProfileCards(profilesStore.activeProfileId))
+	const isLoaded = ref(false)
 	let unsubscribeCards = null
+
+	// Cards become due as time passes, and an installed app may stay open for days
+	const now = ref(new Date())
+	const updateNow = () => {
+		now.value = new Date()
+	}
+	useIntervalFn(updateNow, 60 * 1000)
+	useEventListener(document, 'visibilitychange', updateNow)
 
 	const getProfileCards = (profileId) => filterCardsByProfile(allCards.value, profilesStore.profiles, profileId)
 
@@ -38,6 +48,7 @@ export const useCardsStore = defineStore('cards', () => {
 		unsubscribeCards?.()
 		unsubscribeCards = null
 		allCards.value = []
+		isLoaded.value = false
 
 		if (!uid) return
 
@@ -48,10 +59,12 @@ export const useCardsStore = defineStore('cards', () => {
 					id: docSnap.id,
 					...docSnap.data()
 				}))
+				isLoaded.value = true
 			},
 			(error) => {
 				console.warn(error)
 				$snackBar.error('Failed to load cards')
+				isLoaded.value = true
 			}
 		)
 	}
@@ -63,33 +76,15 @@ export const useCardsStore = defineStore('cards', () => {
 	)
 
 	// getters
-	const sourceCards = computed(() => cards.value)
-	const getCards = computed(() => sourceCards.value)
-
-	const getToLearnCards = computed(() =>
-		sourceCards.value.filter((card) => {
-			const { lvl, realInterval, intervalForLevel } = calculateIntervals(card)
-			const toLearnCondition = realInterval.days >= intervalForLevel.interval || lvl === levelLines.toLearn
-			if (toLearnCondition) return true
-			return false
-		})
-	)
-	const getKnownCards = computed(() =>
-		sourceCards.value.filter((card) => {
-			const { lvl, realInterval, intervalForLevel } = calculateIntervals(card)
-			const knownCondition = lvl > levelLines.toLearn && lvl <= levelLines.known && realInterval.days < intervalForLevel.interval
-			if (knownCondition) return true
-			return false
-		})
-	)
-	const getLearnedCards = computed(() =>
-		sourceCards.value.filter((card) => {
-			const { lvl, realInterval, intervalForLevel } = calculateIntervals(card)
-			const learnedCondition = lvl > levelLines.known && realInterval.days < intervalForLevel.interval
-			if (learnedCondition) return true
-			return false
-		})
-	)
+	const getCards = computed(() => cards.value)
+	const cardsByState = computed(() => {
+		const groups = { learn: [], known: [], learned: [] }
+		cards.value.forEach((card) => groups[getCardState(card, now.value)].push(card))
+		return groups
+	})
+	const getToLearnCards = computed(() => cardsByState.value.learn)
+	const getKnownCards = computed(() => cardsByState.value.known)
+	const getLearnedCards = computed(() => cardsByState.value.learned)
 	// getters
 
 	// actions
@@ -179,25 +174,7 @@ export const useCardsStore = defineStore('cards', () => {
 		await profilesStore.removeProfile(profileId)
 		localStorage.removeItem(sessionStorageKey(uid, profileId))
 	}
-	const updateCard = async (cardId, body) => {
-		await applyWrite(updateDoc(userCardDoc(user.value.uid, cardId), body))
-
-		const stored = helpers.userLSStorageCards('get')
-		if (!stored) return
-		const { refreshCardsIds, secondStepCardsIds, sessionCardIds } = stored
-
-		const updFn = (card) => {
-			if (card.id === cardId) return { ...card, ...body }
-			return card
-		}
-		const updRefreshCards = refreshCardsIds.map(updFn)
-		const updSecondStepCards = secondStepCardsIds.map(updFn)
-		helpers.userLSStorageCards('set', {
-			refreshCardsIds: updRefreshCards,
-			secondStepCardsIds: updSecondStepCards,
-			sessionCardIds
-		})
-	}
+	const updateCard = (cardId, body) => applyWrite(updateDoc(userCardDoc(user.value.uid, cardId), body))
 	const refreshCard = async (cardId) => {
 		$q.dialog({
 			title: 'Reset progress?',
@@ -239,7 +216,8 @@ export const useCardsStore = defineStore('cards', () => {
 		showBulkImportDialog,
 		deleteCard,
 		refreshCard,
-		calculateIntervals,
+		isLoaded,
+		now,
 		getCards,
 		getLearnedCards,
 		getKnownCards,
@@ -247,7 +225,6 @@ export const useCardsStore = defineStore('cards', () => {
 		cards,
 		allCards,
 		getProfileCards,
-		deleteProfile,
-		getCardsRef
+		deleteProfile
 	}
 })

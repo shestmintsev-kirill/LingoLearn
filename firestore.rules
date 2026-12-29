@@ -9,8 +9,9 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
+    // Anyone can register with someone else's email, so it must be confirmed
     function ownsLegacyEmail(email) {
-      return isSignedIn() && request.auth.token.email == email;
+      return isSignedIn() && request.auth.token.email == email && request.auth.token.email_verified == true;
     }
 
     match /users/{userId}/cards/{cardId} {
