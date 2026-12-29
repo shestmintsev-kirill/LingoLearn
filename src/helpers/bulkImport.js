@@ -1,6 +1,7 @@
 import { parseProgress } from '@/helpers/cardSchedule'
 
 const normalizeString = (value) => (typeof value === 'string' ? value.trim() : '')
+const getWordKey = (word) => normalizeString(word).toLowerCase()
 
 /** Exported files hold every profile, only the cards of the current one are taken */
 const findProfile = (profiles, { name, lang } = {}) =>
@@ -35,7 +36,8 @@ export const parseBulkWordsJson = (rawJson, existingWords = [], activeProfile = 
 		return { items: [], error: 'No cards for this profile' }
 	}
 
-	const existingSet = new Set(existingWords.map((card) => card.word?.toLowerCase()).filter(Boolean))
+	// Old cards may have spaces around the word
+	const existingSet = new Set(existingWords.map((card) => getWordKey(card.word)).filter(Boolean))
 	const seenInImport = new Set()
 
 	const items = wordsArray.map((entry) => {
@@ -43,7 +45,7 @@ export const parseBulkWordsJson = (rawJson, existingWords = [], activeProfile = 
 		const translate = normalizeString(entry?.translate)
 		const example = normalizeString(entry?.example)
 		const isValid = word.length > 0 && translate.length > 0
-		const wordKey = word.toLowerCase()
+		const wordKey = getWordKey(word)
 		const isDuplicate = isValid && (existingSet.has(wordKey) || seenInImport.has(wordKey))
 
 		if (isValid) seenInImport.add(wordKey)

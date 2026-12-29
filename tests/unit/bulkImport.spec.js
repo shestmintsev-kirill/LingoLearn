@@ -25,6 +25,12 @@ describe('parseBulkWordsJson', () => {
 		expect(items[2].isValid).toBe(false)
 	})
 
+	it('recognizes a saved word with spaces around it', () => {
+		const raw = JSON.stringify([{ word: 'odd/weird ', translate: 'странный' }])
+		expect(parseBulkWordsJson(raw, [{ word: 'Odd/weird ' }]).items[0].isDuplicate).toBe(true)
+		expect(parseBulkWordsJson(raw, [{ word: ' odd/weird' }]).items[0].isDuplicate).toBe(true)
+	})
+
 	it('supports { words: [...] } wrapper', () => {
 		const raw = JSON.stringify({ words: [{ word: 'hi', translate: 'привет' }] })
 		const { items, error } = parseBulkWordsJson(raw)
