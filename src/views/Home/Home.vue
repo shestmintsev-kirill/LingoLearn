@@ -28,6 +28,7 @@ import { useCardsStore } from '@/stores/cards'
 import { useTabsStore } from '@/stores/tabs'
 import { useAuthStore } from '@/stores/auth'
 import { useProfilesStore } from '@/stores/profiles'
+import { usePracticeStore } from '@/stores/practice'
 import { useSpeakStore } from '@/stores/speak'
 import { holdKeyboard } from '@/helpers/keyboard'
 import { useLibraryStore } from '@/stores/library'
@@ -54,6 +55,7 @@ const profilesStore = useProfilesStore()
 const libraryStore = useLibraryStore()
 const topicsStore = useTopicsStore()
 const speakStore = useSpeakStore()
+const practiceStore = usePracticeStore()
 
 const selectedSessionSize = ref(20)
 
@@ -93,6 +95,7 @@ const openLibrary = (cardState) => {
 }
 
 const openSession = () => {
+	practiceStore.stop() // may be left from a closed app
 	if (speakStore.studyMode === 'typing') holdKeyboard()
 	tabsStore.setTab('Cards')
 }

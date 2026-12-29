@@ -16,6 +16,7 @@ vi.mock('@/plugins/firebase', () => ({ db: {}, firebaseApp: {}, analytics: Promi
 beforeEach(() => {
 	fakeDb.reset()
 	localStorage.clear()
+	sessionStorage.clear()
 	spoken.length = 0
 })
 

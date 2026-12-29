@@ -337,3 +337,84 @@ it('hard cards are in the list of cards, the hardest first', async () => {
 	await screen.findByText('2 cards')
 	expect([...document.querySelectorAll('.card-item__word')].map((element) => element.textContent)).toEqual(['bird', 'cat'])
 })
+
+describe('practice of hard cards', () => {
+	const hard = { ...due, date: daysAgo(0), difficulty: 9, stability: 5 }
+	const openPractice = async (user, name) => {
+		await openTab(user, 'Cards')
+		await click(user, 'Hard')
+		await click(user, name)
+		await screen.findByText('Practice: levels stay the same')
+	}
+
+	it('repeats them before they are due and changes neither cards nor statistics', async () => {
+		seedAccount({ cards: { dog: hard, cat: hard, bird: { ...due, difficulty: 5 } } })
+		const before = listCards()
+		const { user } = await openApp()
+		await openPractice(user, 'Practice 2 cards')
+		const forgotten = shownCard()
+		await answer(user, 'Again')
+		for (let i = 0; i < 4; i++) await answer(user, 'Got it')
+
+		await screen.findByText('Practice complete')
+		expect([...document.querySelectorAll('.mistakes__word')].map((element) => element.textContent)).toEqual([forgotten])
+		expect(listCards()).toEqual(before)
+		expect(readStats()).toEqual([])
+
+		await click(user, 'Undo last answer')
+		await click(user, 'Got it')
+		await screen.findByText('Practice complete')
+		expect(listCards()).toEqual(before)
+		await click(user, 'Done')
+		await button('Practice 2 cards')
+	})
+
+	it('goes on with the rest of a long list', async () => {
+		localStorage.setItem('studySessionSize_u1', '1')
+		seedAccount({ cards: { dog: hard, cat: hard } })
+		const { user } = await openApp()
+		await openPractice(user, 'Practice 1 card')
+		const first = shownCard()
+		await answer(user, 'Got it')
+		await answer(user, 'Got it')
+		await click(user, 'Practice more')
+		await button('Show answer')
+		expect([first, shownCard()].sort()).toEqual(['cat', 'dog'])
+		await answer(user, 'Got it')
+		await answer(user, 'Got it')
+		await screen.findByText('Practice complete')
+		expect(screen.queryByRole('button', { name: 'Practice more' })).toBeNull()
+	})
+
+	it('leaves an unfinished session as it was, and that session saves answers again', async () => {
+		seedAccount({ cards: { dog: due, cat: hard } })
+		const { user } = await openApp()
+		await start(user)
+		await answer(user, 'Got it')
+		await click(user, 'Close session')
+
+		await openPractice(user, 'Practice 1 card')
+		await answer(user, 'Got it')
+		await answer(user, 'Got it')
+		await click(user, 'Done')
+
+		await openTab(user, 'Learn')
+		await click(user, /^Continue/)
+		await button('Show answer')
+		expect(shownCard()).toBe('dog')
+		await answer(user, 'Got it')
+		await screen.findByText('Session complete')
+		expect(readCard('dog').level).toBe(5)
+		expect(readCard('cat').level).toBe(4)
+	})
+
+	it('stays a practice after a reload', async () => {
+		seedAccount({ cards: { dog: due, cat: hard } })
+		sessionStorage.setItem('practiceCardIds', JSON.stringify(['cat'])) // a reload does not close the screen first
+		const { user } = await openApp({ page: 'Cards' })
+		await screen.findByText('Practice: levels stay the same')
+		expect(shownCard()).toBe('cat')
+		await answer(user, 'Again')
+		expect(readCard('cat').level).toBe(4)
+	})
+})

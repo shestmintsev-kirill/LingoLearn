@@ -6,7 +6,7 @@
 				class="icon-btn"
 				:icon="iconClose"
 				aria-label="Close session"
-				@click="tabsStore.setTab('Home')"
+				@click="close"
 			/>
 			<template v-if="sessionProgress.total && !finishedSession">
 				<q-linear-progress
@@ -28,10 +28,10 @@
 			/>
 		</header>
 		<div
-			v-if="sessionTopic && sessionProgress.total && !finishedSession"
+			v-if="(isPractice || sessionTopic) && sessionProgress.total && !finishedSession"
 			class="study__topic app-muted ellipsis"
 		>
-			Topic: {{ sessionTopic }}
+			{{ isPractice ? 'Practice: levels stay the same' : `Topic: ${sessionTopic}` }}
 		</div>
 
 		<section
@@ -40,13 +40,22 @@
 			:class="{ 'study__result--list': mistakes.length }"
 		>
 			<div class="study__result-mark"><q-icon :name="iconCheck" /></div>
-			<h1 class="app-title">Session complete</h1>
-			<p class="app-muted">
+			<h1 class="app-title">{{ isPractice ? 'Practice complete' : 'Session complete' }}</h1>
+			<p
+				v-if="isPractice"
+				class="app-muted"
+			>
+				{{ finishedSession.total }} {{ finishedSession.total === 1 ? 'card' : 'cards' }} practiced. Levels stay the same.
+			</p>
+			<p
+				v-else
+				class="app-muted"
+			>
 				{{ finishedSession.total }} {{ finishedSession.total === 1 ? 'card' : 'cards' }} done.
 				{{ dueCount ? `${dueCount} still to learn` : 'Nothing left to learn' }}{{ sessionTopic ? ` in “${sessionTopic}”` : '' }}{{ dueCount ? '.' : ' for now.' }}
 			</p>
 			<p
-				v-if="statsStore.streak.isTodayDone"
+				v-if="!isPractice && statsStore.streak.isTodayDone"
 				class="study__streak"
 			>
 				<q-icon
@@ -61,20 +70,20 @@
 			/>
 			<div class="study__result-actions">
 				<q-btn
-					v-if="dueCount"
+					v-if="nextCount"
 					unelevated
 					color="primary"
 					class="btn-large"
-					label="Learn more"
+					:label="isPractice ? 'Practice more' : 'Learn more'"
 					@click="startNextSession"
 				/>
 				<q-btn
-					:flat="!!dueCount"
+					:flat="!!nextCount"
 					unelevated
 					color="primary"
 					class="btn-large"
 					label="Done"
-					@click="tabsStore.setTab('Home')"
+					@click="close"
 				/>
 			</div>
 		</section>
@@ -185,6 +194,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useSpeakStore } from '@/stores/speak'
 import { useTabsStore } from '@/stores/tabs'
 import { useCardsStore } from '@/stores/cards'
+import { usePracticeStore } from '@/stores/practice'
 import { useStatsStore } from '@/stores/stats'
 import { useTopicsStore } from '@/stores/topics'
 import Card from './Card/Card.vue'
@@ -210,6 +220,9 @@ const tabsStore = useTabsStore()
 const cardsStore = useCardsStore()
 const topicsStore = useTopicsStore()
 const statsStore = useStatsStore()
+const practiceStore = usePracticeStore()
+
+const isPractice = practiceStore.cardIds.length > 0
 
 const isSecondShowing = ref(false)
 const refreshCardsIds = ref([])
@@ -217,6 +230,8 @@ const secondStepCardsIds = ref([])
 const sessionCardIds = ref([])
 /** Forgotten at least once in this session, shown at its end */
 const mistakeIds = ref([])
+/** Answered in this practice. Their due date does not change, so they have to be put aside by hand */
+const practicedIds = ref([])
 const sessionTopic = ref(ALL_TOPICS)
 const translateShowByCardId = ref({})
 const currentIsTranslateShow = ref(false)
@@ -237,10 +252,15 @@ const answeredCardId = ref(null)
 
 const dueCards = computed(() => topicsStore.getDueCards(sessionTopic.value))
 const dueCount = computed(() => dueCards.value.length)
+/** Cards for one more session */
+const nextCount = computed(() => (isPractice ? practiceStore.cardIds.length - sessionCardIds.value.length : dueCount.value))
+const cardsToLearn = computed(() =>
+	isPractice ? cardsStore.getCards.filter(({ id }) => !practicedIds.value.includes(id)) : cardsStore.getToLearnCards
+)
 
 const learnCards = computed(() =>
 	buildLearnCards({
-		toLearn: cardsStore.getToLearnCards,
+		toLearn: cardsToLearn.value,
 		sessionCardIds: sessionCardIds.value,
 		refreshCardsIds: refreshCardsIds.value,
 		secondStepCardsIds: secondStepCardsIds.value,
@@ -302,8 +322,8 @@ watch(learnCards, (nv) => {
 		if (!cardsStore.getCards.length) return
 
 		if (sessionCardIds.value.length) finishedSession.value = { total: sessionCardIds.value.length }
-		helpers.userLSStorageCards('delete')
-	} else {
+		if (!isPractice) helpers.userLSStorageCards('delete')
+	} else if (!isPractice) {
 		helpers.userLSStorageCards('set', {
 			refreshCardsIds: refreshCardsIds.value,
 			secondStepCardsIds: secondStepCardsIds.value,
@@ -332,6 +352,10 @@ const startSession = (limit) => {
 
 const getSavedSessionSize = () => getStudySessionSizePreference(authStore.user?.uid)
 
+const startPractice = () => {
+	sessionCardIds.value = practiceStore.cardIds.slice(0, getSavedSessionSize() ?? undefined)
+}
+
 const startNextSession = () => {
 	refreshCardsIds.value = []
 	secondStepCardsIds.value = []
@@ -340,12 +364,20 @@ const startNextSession = () => {
 	finishedSession.value = null
 	lastAnswer.value = null
 	if (speakStore.studyMode === 'typing') holdKeyboard()
-	startSession(getSavedSessionSize())
+	if (isPractice) {
+		practiceStore.start(practiceStore.cardIds.filter((id) => !sessionCardIds.value.includes(id)))
+		practicedIds.value = []
+		startPractice()
+	} else startSession(getSavedSessionSize())
 }
 
+const close = () => tabsStore.setTab(isPractice ? 'Library' : 'Home')
+
 onMounted(() => {
-	const stored = helpers.userLSStorageCards('get')
-	if (stored) {
+	// The usual session stays in the storage and waits for its turn
+	const stored = !isPractice && helpers.userLSStorageCards('get')
+	if (isPractice) startPractice()
+	else if (stored) {
 		refreshCardsIds.value = stored.refreshCardsIds
 		secondStepCardsIds.value = stored.secondStepCardsIds
 		sessionCardIds.value = stored.sessionCardIds
@@ -360,7 +392,10 @@ onMounted(() => {
 	window.addEventListener('keydown', keyHandler)
 })
 
-onBeforeUnmount(() => window.removeEventListener('keydown', keyHandler))
+onBeforeUnmount(() => {
+	window.removeEventListener('keydown', keyHandler)
+	practiceStore.stop()
+})
 
 const keyHandler = (event) => {
 	if (document.querySelector('.q-dialog') || event.target.closest?.('input')) return
@@ -419,6 +454,7 @@ const rememberAnswer = (direction) => {
 		refreshCardsIds: [...refreshCardsIds.value],
 		secondStepCardsIds: [...secondStepCardsIds.value],
 		mistakeIds: [...mistakeIds.value],
+		practicedIds: [...practicedIds.value],
 		/** Set when the answer completes the card */
 		statsRecord: null
 	}
@@ -432,12 +468,13 @@ const undoAnswer = async () => {
 	lastAnswer.value = null
 
 	const stored = cardsStore.getCards.find((card) => card.id === id)
-	const isChanged = stored && (stored.level !== progress.level || (stored.date ?? null) !== progress.date)
+	const isChanged = !isPractice && stored && (stored.level !== progress.level || (stored.date ?? null) !== progress.date)
 	if (isChanged) await saveUntilDue(id, progress, true)
 
 	if (statsRecord) statsStore.undoLearned(statsRecord)
 	refreshCardsIds.value = queues.refreshCardsIds
 	mistakeIds.value = queues.mistakeIds
+	practicedIds.value = queues.practicedIds
 	secondStepCardsIds.value = queues.secondStepCardsIds
 	currentCardId.value = id
 	answeredCardId.value = null
@@ -476,7 +513,10 @@ const completeCard = async () => {
 	const { cardInSecondStep } = setCardToSecondStep(completed)
 	refreshCardsIds.value = refreshCardsIds.value.filter((card) => card.id !== completed.id)
 
-	if (!cardInSecondStep) {
+	if (!cardInSecondStep && isPractice) {
+		practicedIds.value.push(completed.id)
+		secondStepCardsIds.value = secondStepCardsIds.value.filter((card) => card.id !== completed.id)
+	} else if (!cardInSecondStep) {
 		lastAnswer.value.statsRecord = statsStore.addLearned({ hasMistake: Boolean(completed.isForgotten) })
 		secondStepCardsIds.value = secondStepCardsIds.value.filter((card) => card.id !== completed.id)
 		await saveUntilDue(completed.id, getLearnedProgress(completed, { isForgotten: completed.isForgotten }), false)
@@ -497,7 +537,7 @@ const refreshCard = () => {
 
 	if (!cardIsExistInRefreshCards(refreshed.id)) {
 		// Only the first mistake of the session lowers the level
-		if (!current.isForgotten) saveCard(refreshed.id, getForgottenProgress(current))
+		if (!current.isForgotten && !isPractice) saveCard(refreshed.id, getForgottenProgress(current))
 
 		secondStepCardsIds.value = secondStepCardsIds.value.filter((card) => card.id !== refreshed.id)
 		delete refreshed.firstWasTranslate

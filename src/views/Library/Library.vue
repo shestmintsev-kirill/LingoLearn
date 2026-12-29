@@ -130,6 +130,15 @@
 			</q-btn>
 		</div>
 
+		<q-btn
+			v-if="canPractice"
+			unelevated
+			color="primary"
+			class="library__practice btn-large"
+			:label="practiceLabel"
+			@click="startPractice"
+		/>
+
 		<div
 			v-if="cardsList.length"
 			class="surface library__list"
@@ -225,11 +234,18 @@ import { useQuasar } from 'quasar'
 import { computed, ref, watch } from 'vue'
 import { useCardsStore } from '@/stores/cards'
 import { useLibraryStore } from '@/stores/library'
+import { useAuthStore } from '@/stores/auth'
+import { usePracticeStore } from '@/stores/practice'
 import { useProfilesStore } from '@/stores/profiles'
+import { useSpeakStore } from '@/stores/speak'
+import { useTabsStore } from '@/stores/tabs'
 import { useTopicsStore } from '@/stores/topics'
 import CardsTopicsDialog from '@/components/CardsTopicsDialog/CardsTopicsDialog.vue'
 import TopicsDialog from '@/components/TopicsDialog/TopicsDialog.vue'
 import { ALL_TOPICS, filterCardsByTopic, getTopicKey, listTopics, NO_TOPIC } from '@/helpers/topics'
+import helpers from '@/helpers'
+import { holdKeyboard } from '@/helpers/keyboard'
+import { getStudySessionSizePreference } from '@/helpers/studySession'
 import common from '@/common'
 import { iconAdd, iconClose, iconEdit, iconImport, iconSearch, iconSelect, iconSort, iconTopic } from '@/common/icons'
 import CardItem from './CardItem/CardItem.vue'
@@ -246,6 +262,10 @@ const cardsStore = useCardsStore()
 const libraryStore = useLibraryStore()
 const profilesStore = useProfilesStore()
 const topicsStore = useTopicsStore()
+const authStore = useAuthStore()
+const practiceStore = usePracticeStore()
+const speakStore = useSpeakStore()
+const tabsStore = useTabsStore()
 const $q = useQuasar()
 
 const shownCount = ref(PAGE_SIZE)
@@ -323,6 +343,20 @@ const toggleAll = () => {
 	cardsList.value.forEach(({ id }) => (isSelected ? selectedIds.value.delete(id) : selectedIds.value.add(id)))
 }
 
+const canPractice = computed(() => libraryStore.cardState === 'getHardCards' && cardsList.value.length > 0 && !isSelecting.value)
+const practiceLabel = computed(() => {
+	const size = getStudySessionSizePreference(authStore.user?.uid) ?? Infinity
+	const count = Math.min(size, cardsList.value.length)
+	return `Practice ${count} ${count === 1 ? 'card' : 'cards'}`
+})
+
+/** Shuffled: nothing changes after a practice, so the same cards would come first every time */
+const startPractice = () => {
+	practiceStore.start(helpers.shuffleArray(cardsList.value.map(({ id }) => id)))
+	if (speakStore.studyMode === 'typing') holdKeyboard()
+	tabsStore.setTab('Cards')
+}
+
 const holdHandler = (id) => {
 	if (isSelecting.value) return
 	startSelecting()
@@ -361,6 +395,11 @@ const openTopics = () => $q.dialog({ component: CardsTopicsDialog, componentProp
 		min-height: 44px;
 		margin: 6px 4px;
 		font-size: 14px;
+	}
+
+	&__practice {
+		width: 100%;
+		margin-bottom: 12px;
 	}
 
 	&__count {

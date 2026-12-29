@@ -34,6 +34,7 @@ Data in Firestore: cards in `users/{uid}/cards/{id}`, profiles and settings in `
 - **Topics live only on cards** (`topics: ['food']`), there is no list of them. Compare names with `getTopicKey`, "Food" and "food" are one topic. A topic narrows a session, but never makes a card due earlier.
 - **Learning rules** (levels, intervals, FSRS settings, what a mistake costs) change only with the owner's consent. It is FSRS-6 on purpose, see the comment in `cardSchedule.js`.
 - **Statistics are only added to**, with `increment`: several devices count the same day. A day starts at 4 am, use `getDayKey`.
+- **Practice of hard cards saves nothing**: no levels, dates or statistics, and an unfinished usual session waits untouched.
 - **The app only suggests** whether a typed word is right, the answer is the user's: "Again" or "Got it".
 - **The app works offline.** The promise of a Firestore write waits for the server, offline it never resolves. Wrap writes in `applyWrite` and reads in `loadDoc`. An empty cache is not an empty account.
 - **Listen to Firestore with `subscribe`**, not `onSnapshot`: after an error Firestore drops a listener for good.
